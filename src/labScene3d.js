@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EARTH_G, MOON_G } from './labData.js';
+import { createEarthGroup, createMoonGroup } from './planetModels.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const clamp01 = (v) => clamp(v, 0, 1);
@@ -128,18 +129,33 @@ export function computeMetrics(params) {
   const pe = mass * g * cy;
   const totalE = 0.5 * mass * u * u + mass * g * h0;
 
-  // Moon comparison extent for dynamic camera framing (~200 m full arc!)
+  // Moon comparison extent & synchronized dual-planet ball clock
   let moonRange = 0;
   let moonK = 0;
   let moonTFlight = 0;
+  let moonX = 0;
+  let moonY = h0;
+  let moonVy = vy0;
+  let tMoon = 0;
   if (compareMoon && !isVertical) {
     moonTFlight = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 + 2 * MOON_G * h0))) / MOON_G;
     moonRange = vx0 * moonTFlight;
     moonK = h0 + (vy0 * vy0) / (2 * MOON_G);
+    tMoon = clamp(t, 0, moonTFlight);
+    moonX = vx0 * tMoon;
+    moonY = Math.max(0, h0 + vy0 * tMoon - 0.5 * MOON_G * tMoon * tMoon);
+    moonVy = vy0 - MOON_G * tMoon;
   } else if (compareMoon && isVertical) {
     moonTFlight = (u + Math.sqrt(u * u + 2 * MOON_G * h0)) / MOON_G;
     moonK = h0 + (u * u) / (2 * MOON_G);
+    tMoon = clamp(t, 0, moonTFlight);
+    moonX = 0;
+    moonY = Math.max(0, h0 + u * tMoon - 0.5 * MOON_G * tMoon * tMoon);
+    moonVy = u - MOON_G * tMoon;
   }
+
+  const tAnimMax = compareMoon ? Math.max(tStop, moonTFlight) : tStop;
+  const moonSpeed = Math.hypot(vx0, moonVy);
 
   return {
     u,
@@ -157,6 +173,7 @@ export function computeMetrics(params) {
     tPeak,
     tFlight,
     tStop,
+    tAnimMax,
     range,
     stopX,
     wall,
@@ -172,6 +189,7 @@ export function computeMetrics(params) {
     moonRange,
     moonK,
     moonTFlight,
+    moonCur: { t: tMoon, x: moonX, y: moonY, vx: vx0, vy: moonVy, speed: moonSpeed },
     cur: { t: tc, x: cx, y: cy, vx: vx0, vy, speed, phiDeg, ke, pe, totalE },
   };
 }
@@ -414,6 +432,45 @@ export function createLabScene3D(canvasEl) {
   landingRing.rotation.x = Math.PI * 0.5;
   scene.add(landingRing);
 
+  // Realistic 3D Planetary Lighting & Earth/Moon Comparison Models
+  const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.75);
+  sunLight.position.set(-70, 95, 130);
+  scene.add(sunLight);
+  scene.add(new THREE.HemisphereLight(0x6bb8ff, 0x0b1224, 0.55));
+  const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.72);
+  rimLight.position.set(140, -25, -80);
+  scene.add(rimLight);
+
+  const planetsGroup = new THREE.Group();
+  planetsGroup.visible = false;
+  scene.add(planetsGroup);
+
+  const earthObj = createEarthGroup(11.5);
+  const earthTitle = makeSpriteLabel('🌍 地球 g=9.81 m s⁻²', '#fde68a', 18, 28);
+  earthTitle.position.set(0, 14.5, 0);
+  earthObj.group.add(earthTitle);
+  planetsGroup.add(earthObj.group);
+
+  const moonObj = createMoonGroup(15.0);
+  const moonTitle = makeSpriteLabel('🌕 月球 g=1.62 m s⁻²', '#93c5fd', 20, 28);
+  moonTitle.position.set(0, 18.5, 0);
+  moonObj.group.add(moonTitle);
+  planetsGroup.add(moonObj.group);
+
+  // Live Moon Sphere + Glow Halo
+  const moonBallMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.65, 22, 22),
+    new THREE.MeshBasicMaterial({ color: '#dbeafe' })
+  );
+  planetsGroup.add(moonBallMesh);
+  const moonBallHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: cyanBokeh, color: '#38bdf8', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  moonBallHalo.scale.set(7.0, 7.0, 1);
+  planetsGroup.add(moonBallHalo);
+
+  let moonLiveMesh = null;
+
   // Pointer Orbit
   let dragging = false;
   let lastX = 0;
@@ -449,6 +506,7 @@ export function createLabScene3D(canvasEl) {
     if (trajCoreMesh) { scene.remove(trajCoreMesh); trajCoreMesh.geometry.dispose(); }
     if (trajHaloMesh) { scene.remove(trajHaloMesh); trajHaloMesh.geometry.dispose(); }
     if (ghostTrailMesh) { scene.remove(ghostTrailMesh); ghostTrailMesh.geometry.dispose(); }
+    if (moonLiveMesh) { compGroup.remove(moonLiveMesh); moonLiveMesh.geometry.dispose(); moonLiveMesh = null; }
 
     while (compGroup.children.length > 0) {
       const ch = compGroup.children[0];
@@ -507,20 +565,26 @@ export function createLabScene3D(canvasEl) {
       const moonCurve = m.isVertical
         ? new THREE.LineCurve3(new THREE.Vector3(0, m.h0, -0.4), new THREE.Vector3(0, Math.max(m.h0 + 0.2, m.moonK), -0.4))
         : new ExactProjectileCurve(m.vx0, m.vy0, m.h0, MOON_G, m.moonTFlight, -0.4);
-      const mesh = new THREE.Mesh(
-        new THREE.TubeGeometry(moonCurve, 120, tubeR * 0.92, 8, false),
-        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.88 })
+      const previewMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(moonCurve, 120, tubeR * 0.55, 8, false),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.28 })
       );
-      compGroup.add(mesh);
+      compGroup.add(previewMesh);
 
-      const peakX = m.isVertical ? 4.5 : m.moonRange * 0.5;
-      const lbl = makeSpriteLabel(`月球 g=1.62 (R=${m.moonRange.toFixed(0)}m)`, '#7dd3fc', 14.0, 28);
+      moonLiveMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(moonCurve, 120, tubeR * 1.05, 8, false),
+        new THREE.MeshBasicMaterial({ color: '#60d5ff' })
+      );
+      compGroup.add(moonLiveMesh);
+
+      const peakX = m.isVertical ? 8.0 : m.moonRange * 0.5;
+      const lbl = makeSpriteLabel(`R=${m.moonRange.toFixed(0)}m  H=${m.moonK.toFixed(0)}m`, '#7dd3fc', 16.0, 26);
       lbl.position.set(peakX, m.moonK + 4.8, -0.3);
       compGroup.add(lbl);
 
       if (!m.isVertical) {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(2.2, 0.22, 10, 32),
+          new THREE.TorusGeometry(2.4, 0.24, 10, 32),
           new THREE.MeshBasicMaterial({ color: '#38bdf8' })
         );
         ring.rotation.x = Math.PI * 0.5;
@@ -585,6 +649,30 @@ export function createLabScene3D(canvasEl) {
         ch.position.set(0, Math.max(0, state.h0 - 0.5 * EARTH_G * m.cur.t * m.cur.t), -0.1);
       }
     });
+
+    // Update 3D Earth & Moon globes and live dual-launch Moon sphere
+    planetsGroup.visible = Boolean(state.compareMoon);
+    if (planetsGroup.visible) {
+      earthObj.group.position.set(Math.max(28, m.range * 0.72), Math.max(32, m.k + 22), -26);
+      moonObj.group.position.set(
+        m.isVertical ? 54 : clamp(m.moonRange * 0.68, 95, 195),
+        clamp(m.moonK * 1.15, 48, 86),
+        -34
+      );
+      earthObj.surface.rotation.y = 0.5 + state.t * 0.10;
+      earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
+      moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
+
+      moonBallMesh.position.set(m.moonCur.x, m.moonCur.y, -0.4);
+      moonBallMesh.scale.setScalar(1.85);
+      moonBallHalo.position.set(m.moonCur.x, m.moonCur.y, -0.4);
+
+      if (moonLiveMesh) {
+        const moonFrac = clamp01(m.moonCur.t / Math.max(0.05, m.moonTFlight));
+        const idxM = moonLiveMesh.geometry.index ? moonLiveMesh.geometry.index.count : moonLiveMesh.geometry.attributes.position.count;
+        moonLiveMesh.geometry.setDrawRange(0, Math.floor(idxM * moonFrac));
+      }
+    }
 
     ballMesh.position.set(m.cur.x, m.cur.y, 0);
     ballHalo.position.set(m.cur.x, m.cur.y, 0);
@@ -742,5 +830,14 @@ export function createLabScene3D(canvasEl) {
     return { metrics: m, pinsProjected };
   }
 
-  return { resize, setCameraView, setCustomOrbit, render, computeMetrics };
+  function getPlanetState() {
+    return {
+      earthVisible: planetsGroup.visible && earthObj.group.visible,
+      moonVisible: planetsGroup.visible && moonObj.group.visible,
+      moonBallX: moonBallMesh.position.x,
+      moonBallY: moonBallMesh.position.y,
+    };
+  }
+
+  return { resize, setCameraView, setCustomOrbit, render, computeMetrics, getPlanetState };
 }

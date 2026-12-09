@@ -141,7 +141,7 @@ export const PRESETS = {
   wallDelta: { u: 23.5, theta: 45, h0: 0, wall: true, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, pauseFraction: 0.72 },
   horiz: { u: 18, theta: 0, h0: 14, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: true, pauseFraction: 0.68 },
   peakTrap: { u: 24, theta: 52, h0: 2, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, pauseFraction: 'peak' },
-  moon: { u: 18, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: true, dropSphere: false, pauseFraction: 0.55 },
+  moon: { u: 18, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: true, dropSphere: false, pauseFraction: 0.28 },
 };
 
 export const EXAM_PINS = [

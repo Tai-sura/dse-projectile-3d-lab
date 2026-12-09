@@ -139,13 +139,13 @@ function applyPreset(key, overrideTime = null) {
 
   const m = computeMetrics({ ...state, t: 0 });
   if (overrideTime !== null) {
-    state.t = overrideTime === 'peak' ? m.tPeak : m.tStop * overrideTime;
+    state.t = overrideTime === 'peak' ? m.tPeak : m.tAnimMax * overrideTime;
     state.playing = false;
   } else if (p.pauseFraction === 'peak') {
     state.t = m.tPeak;
     state.playing = false;
   } else {
-    state.t = m.tStop * 0.12;
+    state.t = m.tAnimMax * 0.14;
     state.playing = true;
   }
   syncSlidersDOM();
@@ -315,8 +315,21 @@ function updateHUD(m) {
   wImpact.classList.toggle('show', m.atWallImpact);
   wImpact.textContent = m.atWallImpact ? txt.wallImpactNote : '';
 
-  document.getElementById('sl-time').value = m.tStop > 0 ? m.cur.t / m.tStop : 0;
-  document.getElementById('num-time').textContent = `t = ${m.cur.t.toFixed(2)} s`;
+  const mcBadge = document.getElementById('moon-compare-badge');
+  if (state.compareMoon) {
+    const ratio = m.range > 0.1 ? (m.moonRange / m.range).toFixed(1) : '6.1';
+    mcBadge.style.display = 'block';
+    mcBadge.textContent =
+      state.lang === 'zh'
+        ? `🌍 地球 R=${m.range.toFixed(1)}m (${m.tFlight.toFixed(2)}s) vs 🌕 月球 R=${m.moonRange.toFixed(1)}m (${m.moonTFlight.toFixed(2)}s · ${ratio}×)`
+        : `🌍 Earth R=${m.range.toFixed(1)}m (${m.tFlight.toFixed(2)}s) vs 🌕 Moon R=${m.moonRange.toFixed(1)}m (${m.moonTFlight.toFixed(2)}s · ${ratio}×)`;
+  } else {
+    mcBadge.style.display = 'none';
+    mcBadge.textContent = '';
+  }
+
+  document.getElementById('sl-time').value = m.tAnimMax > 0 ? Math.max(0, Math.min(1, state.t / m.tAnimMax)) : 0;
+  document.getElementById('num-time').textContent = `t = ${Math.min(state.t, m.tAnimMax).toFixed(2)} s`;
 }
 
 // 2D Pin De-Collision Solver (respects HUD top zone & separates overlapping pin chips!)
@@ -350,7 +363,7 @@ function layoutPinsDeCollided(pinsProjected) {
   });
 
   // Relaxation passes to eliminate bounding-box overlaps
-  for (let pass = 0; pass < 8; pass++) {
+  for (let pass = 0; pass < 14; pass++) {
     for (let i = 0; i < visibleItems.length; i++) {
       for (let j = i + 1; j < visibleItems.length; j++) {
         const a = visibleItems[i];
@@ -472,7 +485,7 @@ document.getElementById('btn-reset').onclick = () => {
 document.getElementById('sl-time').oninput = (e) => {
   const m = computeMetrics(state);
   state.playing = false;
-  state.t = Number(e.target.value) * m.tStop;
+  state.t = Number(e.target.value) * m.tAnimMax;
   buildStaticControls();
   stepFrame(false);
 };
@@ -493,7 +506,7 @@ window.__labApi = {
     }
     const m = computeMetrics(state);
     if (patch.timeFrac !== undefined && patch.timeFrac !== null) {
-      state.t = patch.timeFrac === 'peak' ? m.tPeak : m.tStop * patch.timeFrac;
+      state.t = patch.timeFrac === 'peak' ? m.tPeak : m.tAnimMax * patch.timeFrac;
     }
     if (patch.activePinId !== undefined) openPin(patch.activePinId);
     if (patch.quizOpen !== undefined) {
@@ -506,6 +519,7 @@ window.__labApi = {
     return computeMetrics(state);
   },
   getMetrics: () => computeMetrics(state),
+  getPlanetState: () => scene3d.getPlanetState(),
   getPinRects: () =>
     Object.entries(pinEls)
       .filter(([, el]) => el.style.display !== 'none')
@@ -527,9 +541,10 @@ function loop(now) {
   prevTs = now;
   if (state.playing) {
     const m = computeMetrics(state);
-    const spd = state.slowMo ? 0.25 : 1.0;
+    const baseSpd = state.compareMoon ? 2.2 : 1.0;
+    const spd = state.slowMo ? baseSpd * 0.25 : baseSpd;
     state.t += dt * spd;
-    if (state.t >= m.tStop + 0.45) state.t = 0;
+    if (state.t >= m.tAnimMax + 0.65) state.t = 0;
   }
   stepFrame(false);
   requestAnimationFrame(loop);
