@@ -20,6 +20,11 @@ const state = {
   compareAngles: true,
   compareMoon: false,
   dropSphere: false,
+  showRoots: false,
+  showLine: false,
+  lineM: 0.28,
+  lineD: 4.0,
+  showCts: false,
   t: 1.4,
   playing: true,
   speedMult: 0.5,
@@ -61,6 +66,11 @@ function buildStaticControls() {
   document.getElementById('lbl-h0').textContent = txt.sliders.h0;
   document.getElementById('lbl-wallX').textContent = txt.sliders.wallX;
   document.getElementById('lbl-wallH').textContent = txt.sliders.wallH;
+  document.getElementById('lbl-lineM').textContent = txt.sliders.lineM;
+  document.getElementById('lbl-lineD').textContent = txt.sliders.lineD;
+  document.getElementById('btn-cts').textContent = txt.ctsBtn;
+  document.getElementById('btn-cts').classList.toggle('active', state.showCts);
+  document.getElementById('btn-snap-tan').textContent = txt.snapTanBtn;
 
   const pStrip = document.getElementById('preset-strip');
   pStrip.innerHTML = '';
@@ -87,10 +97,10 @@ function buildStaticControls() {
     cStrip.appendChild(b);
   });
 
-  // Independent Toggles (30/60 compare, Wall, Moon, Free-fall)
+  // Independent Toggles (30/60 compare, Wall, Roots, Line, Moon, Free-fall)
   const tStrip = document.getElementById('toggle-strip');
   tStrip.innerHTML = '';
-  ['compareAngles', 'wall', 'compareMoon', 'dropSphere'].forEach((tk) => {
+  ['compareAngles', 'wall', 'showRoots', 'showLine', 'compareMoon', 'dropSphere'].forEach((tk) => {
     const b = document.createElement('button');
     b.className = `toggle-btn ${state[tk] ? 'active' : ''}`;
     b.textContent = txt.toggles[tk];
@@ -136,6 +146,10 @@ function applyPreset(key, overrideTime = null) {
   state.compareAngles = p.compareAngles;
   state.compareMoon = p.compareMoon;
   state.dropSphere = p.dropSphere;
+  state.showRoots = Boolean(p.showRoots);
+  state.showLine = Boolean(p.showLine);
+  state.lineM = p.lineM ?? 0.28;
+  state.lineD = p.lineD ?? 4.0;
 
   const m = computeMetrics({ ...state, t: 0 });
   if (overrideTime !== null) {
@@ -158,15 +172,22 @@ function syncSlidersDOM() {
   document.getElementById('sl-h0').value = state.h0;
   document.getElementById('sl-wallX').value = state.wallX;
   document.getElementById('sl-wallH').value = state.wallH;
+  document.getElementById('sl-lineM').value = state.lineM;
+  document.getElementById('sl-lineD').value = state.lineD;
 
   document.getElementById('num-u').textContent = `${state.u.toFixed(1)} m s⁻¹`;
   document.getElementById('num-theta').textContent = `${state.theta}°`;
   document.getElementById('num-h0').textContent = `${state.h0.toFixed(1)} m`;
   document.getElementById('num-wallX').textContent = `${state.wallX.toFixed(1)} m`;
   document.getElementById('num-wallH').textContent = `${state.wallH.toFixed(1)} m`;
+  document.getElementById('num-lineM').textContent = state.lineM.toFixed(2);
+  document.getElementById('num-lineD').textContent = `${state.lineD.toFixed(1)} m`;
 
   document.getElementById('item-wall-x').style.display = state.wall ? 'block' : 'none';
   document.getElementById('item-wall-h').style.display = state.wall ? 'block' : 'none';
+  document.getElementById('item-line-m').style.display = state.showLine ? 'block' : 'none';
+  document.getElementById('item-line-d').style.display = state.showLine ? 'block' : 'none';
+  document.getElementById('btn-snap-tan').style.display = state.showLine ? 'inline-block' : 'none';
 }
 
 function openPin(pinId) {
@@ -232,11 +253,21 @@ function updateHUD(m) {
   document.getElementById('card-maths').classList.toggle('dimmed', state.lens === 'physics');
   document.getElementById('card-physics').classList.toggle('dimmed', state.lens === 'maths');
 
-  // Maths Card
+  // Maths Card + Completing the Square Steps + Sign Chips + Roots/Vieta + Wall/Line Badges
+  const ctsBox = document.getElementById('cts-box');
+  const signChips = document.getElementById('sign-chips');
+  const vietaEl = document.getElementById('val-roots-vieta');
+  const lineBadge = document.getElementById('val-line-badge');
+
   if (m.isVertical) {
     document.getElementById('val-quad-std').textContent = txt.verticalMathNote;
     document.getElementById('val-quad-vtx').textContent = txt.verticalMathSub;
     document.getElementById('val-vertex').textContent = `(0, ${m.k.toFixed(1)})`;
+    ctsBox.classList.remove('open');
+    ctsBox.innerHTML = '';
+    signChips.innerHTML = '';
+    vietaEl.classList.remove('show');
+    vietaEl.textContent = '';
   } else {
     const signB = m.b >= 0 ? '+' : '−';
     const signC = m.c >= 0 ? '+' : '−';
@@ -245,16 +276,54 @@ function updateHUD(m) {
     document.getElementById('val-quad-vtx').textContent =
       `y = ${m.a.toFixed(4)}(x − ${m.h.toFixed(1)})² + ${m.k.toFixed(1)}`;
     document.getElementById('val-vertex').textContent = `(${m.h.toFixed(1)}, ${m.k.toFixed(1)})`;
+
+    // 3-Step Completing the Square Live Derivation
+    ctsBox.classList.toggle('open', Boolean(state.showCts));
+    if (state.showCts) {
+      const midCoef = (m.b / m.a).toFixed(2);
+      const halfCoef = (-m.h).toFixed(1);
+      ctsBox.innerHTML =
+        `① y = ${m.a.toFixed(4)}[x² ${m.b / m.a >= 0 ? '+' : '−'} ${Math.abs(Number(midCoef)).toFixed(2)}x] + ${m.c.toFixed(1)}<br>` +
+        `② = ${m.a.toFixed(4)}[(x − ${Math.abs(Number(halfCoef)).toFixed(1)})² − (${m.h.toFixed(1)})²] + ${m.c.toFixed(1)}<br>` +
+        `③ = <b>${m.a.toFixed(4)}(x − ${m.h.toFixed(1)})² + ${m.k.toFixed(1)}</b>`;
+    }
+
+    // (a, b, c, Δ₀) Sign Chips for HKDSE MC
+    const bCls = Math.abs(m.b) < 1e-4 ? 'zero' : '';
+    const cCls = m.c < 1e-4 ? 'zero' : '';
+    const bTxt = Math.abs(m.b) < 1e-4 ? 'b = 0 (θ=0°)' : `b = ${m.b.toFixed(2)} > 0`;
+    const cTxt = m.c < 1e-4 ? 'c = 0' : `c = ${m.c.toFixed(1)} > 0`;
+    signChips.innerHTML =
+      `<span class="sign-chip neg">a < 0 (向下)</span>` +
+      `<span class="sign-chip ${bCls}">${bTxt}</span>` +
+      `<span class="sign-chip ${cCls}">${cTxt}</span>` +
+      `<span class="sign-chip">Δ₀=${m.delta0.toFixed(2)} ≥ 0</span>`;
+
+    // Real Roots & Vieta Formula
+    if (state.showRoots) {
+      vietaEl.classList.add('show');
+      vietaEl.textContent =
+        state.lang === 'zh'
+          ? `實根 α=${m.rootAlpha.toFixed(1)}m (${m.rootAlpha < -0.1 ? '負根捨去' : '原點'}), β=${m.rootBeta.toFixed(1)}m | 韋達 α+β=${m.vietaSum.toFixed(1)} = 2h`
+          : `Roots α=${m.rootAlpha.toFixed(1)}m, β=${m.rootBeta.toFixed(1)}m | Vieta α+β=${m.vietaSum.toFixed(1)} = 2h`;
+    } else {
+      vietaEl.classList.remove('show');
+      vietaEl.textContent = '';
+    }
   }
 
-  // Rigorous 4-State Wall / Δ Badge (cleared cleanly when wall is off!)
+  // Rigorous 4-State Wall / Δ Badge + Safe Quadratic Inequality Interval
   const dBadge = document.getElementById('val-delta-badge');
   if (!state.wall || m.isVertical) {
     dBadge.style.display = 'none';
     dBadge.textContent = '';
   } else {
     dBadge.style.display = 'block';
-    const yStr = `y(${state.wallX.toFixed(1)})=${m.yAtWall.toFixed(2)}m, Δ=${m.delta.toFixed(2)}`;
+    const intTxt =
+      m.delta >= 0
+        ? `, xw∈[${Math.max(0, m.wallRoot1).toFixed(1)}, ${m.wallRoot2.toFixed(1)}]`
+        : '';
+    const yStr = `y(${state.wallX.toFixed(1)})=${m.yAtWall.toFixed(2)}m, Δ=${m.delta.toFixed(2)}${intTxt}`;
     if (m.wallStatus === 'cleared') {
       dBadge.className = 'delta-badge ok';
       dBadge.textContent = `${txt.deltaCleared} (${yStr})`;
@@ -267,6 +336,25 @@ function updateHUD(m) {
     } else {
       dBadge.className = 'delta-badge bad';
       dBadge.textContent = `${txt.deltaHitWrong} (${yStr})`;
+    }
+  }
+
+  // Simultaneous Line Status Badge
+  if (!state.showLine || m.isVertical) {
+    lineBadge.style.display = 'none';
+    lineBadge.textContent = '';
+  } else {
+    lineBadge.style.display = 'block';
+    const ptsStr = m.lineIntersections.map((p) => `(${p.x.toFixed(1)}, ${p.y.toFixed(1)})`).join(' · ');
+    if (m.lineStatus === 'tangent') {
+      lineBadge.className = 'delta-badge line-badge tan';
+      lineBadge.textContent = `${txt.lineTan} ΔL=${m.deltaLine.toFixed(3)} · ${ptsStr}`;
+    } else if (m.lineStatus === 'two_points') {
+      lineBadge.className = 'delta-badge line-badge';
+      lineBadge.textContent = `${txt.lineTwoPts} ΔL=${m.deltaLine.toFixed(2)} · ${ptsStr}`;
+    } else {
+      lineBadge.className = 'delta-badge line-badge none';
+      lineBadge.textContent = `${txt.lineNoInter} (ΔL=${m.deltaLine.toFixed(2)})`;
     }
   }
 
@@ -461,13 +549,28 @@ document.getElementById('quiz-close').onclick = () => {
 };
 document.getElementById('quiz-next').onclick = () => openQuizIdx((state.quizIdx + 1) % MC_QUESTIONS.length);
 
-['u', 'theta', 'h0', 'wallX', 'wallH'].forEach((k) => {
+['u', 'theta', 'h0', 'wallX', 'wallH', 'lineM', 'lineD'].forEach((k) => {
   document.getElementById(`sl-${k}`).oninput = (e) => {
     state[k] = Number(e.target.value);
     syncSlidersDOM();
     stepFrame(false);
   };
 });
+
+document.getElementById('btn-cts').onclick = () => {
+  state.showCts = !state.showCts;
+  buildStaticControls();
+  stepFrame(false);
+};
+
+document.getElementById('btn-snap-tan').onclick = () => {
+  const m = computeMetrics(state);
+  if (m.tangentD !== null) {
+    state.lineD = Math.max(-10, Math.min(35, m.tangentD));
+    syncSlidersDOM();
+    stepFrame(true);
+  }
+};
 
 const SPEED_CYCLE = [0.5, 0.25, 1.0];
 function updateSpeedBtn() {

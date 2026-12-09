@@ -26,13 +26,24 @@ class ExactProjectileCurve extends THREE.Curve {
 }
 
 export function computeMetrics(params) {
-  const { u, theta, h0, wall, wallX, wallH, compareMoon, t } = params;
+  const { u, theta, h0, wall, wallX, wallH, compareMoon, showLine, lineM = 0.28, lineD = 4.0, t } = params;
   const g = EARTH_G; // Unified HKDSE Earth gravity = 9.81 m s^-2
   const isVertical = Math.abs(theta - 90) < 0.05;
 
   let vx0, vy0, a, b, c, h, k, tPeak, tFlight, range;
   let yAtWall = null;
   let delta = null;
+  let delta0 = null;
+  let rootAlpha = 0;
+  let rootBeta = 0;
+  let vietaSum = 0;
+  let vietaProd = 0;
+  let wallRoot1 = null;
+  let wallRoot2 = null;
+  let lineStatus = 'none';
+  let deltaLine = null;
+  let tangentD = null;
+  let lineIntersections = [];
   let wallStatus = 'none';
   let clearedWall = !wall;
   let hitWall = false;
@@ -73,12 +84,50 @@ export function computeMetrics(params) {
     tFlight = (vy0 + Math.sqrt(discFlight)) / g;
     range = vx0 * tFlight;
 
+    // Ground roots (y = 0), negative mathematical root alpha <= 0, & Vieta formulas
+    delta0 = b * b - 4 * a * c;
+    const sq0 = Math.sqrt(Math.max(0, delta0));
+    rootAlpha = (-b + sq0) / (2 * a); // a < 0 => smaller magnitude / negative when h0 > 0
+    rootBeta = (-b - sq0) / (2 * a);  // physical landing range >= 0
+    vietaSum = -b / a;                // = 2h
+    vietaProd = c / a;
+
+    // Simultaneous straight line y = lineM * x + lineD
+    if (showLine) {
+      const BL = b - lineM;
+      const CL = c - lineD;
+      deltaLine = BL * BL - 4 * a * CL;
+      tangentD = c - (BL * BL) / (4 * a);
+      if (Math.abs(deltaLine) <= 0.015) {
+        lineStatus = 'tangent';
+        const xT = -BL / (2 * a);
+        lineIntersections = [{ x: xT, y: lineM * xT + lineD }];
+      } else if (deltaLine > 0.015) {
+        lineStatus = 'two_points';
+        const sqL = Math.sqrt(deltaLine);
+        const xL1 = (-BL + sqL) / (2 * a);
+        const xL2 = (-BL - sqL) / (2 * a);
+        lineIntersections = [
+          { x: xL1, y: lineM * xL1 + lineD },
+          { x: xL2, y: lineM * xL2 + lineD },
+        ];
+      } else {
+        lineStatus = 'no_inter';
+        lineIntersections = [];
+      }
+    }
+
     tStop = tFlight;
     stopX = range;
 
     if (wall) {
       yAtWall = a * wallX * wallX + b * wallX + c;
       delta = b * b - 4 * a * (c - wallH);
+      if (delta >= 0) {
+        const sqW = Math.sqrt(delta);
+        wallRoot1 = (-b + sqW) / (2 * a);
+        wallRoot2 = (-b - sqW) / (2 * a);
+      }
       const tWall = wallX / vx0;
 
       if (wallX <= range + 0.05) {
@@ -181,6 +230,17 @@ export function computeMetrics(params) {
     wallH,
     yAtWall,
     delta,
+    delta0,
+    rootAlpha,
+    rootBeta,
+    vietaSum,
+    vietaProd,
+    wallRoot1,
+    wallRoot2,
+    lineStatus,
+    deltaLine,
+    tangentD,
+    lineIntersections,
     wallStatus,
     clearedWall,
     hitWall,
@@ -303,10 +363,12 @@ export function createLabScene3D(canvasEl) {
     return m;
   };
 
-  let builtMoonScale = null;
-  function buildAxes(isMoonScale) {
-    if (builtMoonScale === isMoonScale) return;
-    builtMoonScale = isMoonScale;
+  let builtAxisKey = '';
+  function buildAxes(isMoonScale, negXExtent = -4) {
+    const minX = negXExtent < -5 ? Math.max(-48, Math.floor(negXExtent - 3)) : -4;
+    const axisKey = `${isMoonScale}_${minX}`;
+    if (builtAxisKey === axisKey) return;
+    builtAxisKey = axisKey;
     while (axesGroup.children.length > 0) {
       const ch = axesGroup.children[0];
       axesGroup.remove(ch);
@@ -320,8 +382,17 @@ export function createLabScene3D(canvasEl) {
     const rMain = isMoonScale ? 0.20 : 0.11;
     const lblW = isMoonScale ? 9.5 : 5.2;
 
-    addSeg(axesGroup, new THREE.Vector3(-4, 0, 0), new THREE.Vector3(maxX, 0, 0), rMain, axisBlueMat);
+    addSeg(axesGroup, new THREE.Vector3(minX, 0, 0), new THREE.Vector3(maxX, 0, 0), rMain, axisBlueMat);
     addSeg(axesGroup, new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, maxY, 0), rMain, axisBlueMat);
+
+    if (minX <= -10) {
+      for (let nx = -stepX; nx >= minX + 2; nx -= stepX) {
+        addSeg(axesGroup, new THREE.Vector3(nx, -0.45, 0), new THREE.Vector3(nx, 0.45, 0), rMain * 0.55, axisTickMat);
+        const lbl = makeSpriteLabel(`${nx}`, '#a78bfa', lblW * 0.78, 26);
+        lbl.position.set(nx, isMoonScale ? -2.4 : -1.35, 0);
+        axesGroup.add(lbl);
+      }
+    }
 
     const xCone = new THREE.Mesh(new THREE.ConeGeometry(rMain * 3.2, rMain * 9.0, 12), axisBlueMat);
     xCone.position.set(maxX + rMain * 4.5, 0, 0);
@@ -499,7 +570,7 @@ export function createLabScene3D(canvasEl) {
   let lastCurveKey = '';
 
   function rebuildCurves(state, m) {
-    const curveKey = `${state.u.toFixed(2)}_${state.theta.toFixed(1)}_${state.h0.toFixed(1)}_${state.compareAngles}_${state.compareMoon}_${state.dropSphere}_${state.wall}_${state.wallX}_${state.wallH}`;
+    const curveKey = `${state.u.toFixed(2)}_${state.theta.toFixed(1)}_${state.h0.toFixed(1)}_${state.compareAngles}_${state.compareMoon}_${state.dropSphere}_${state.wall}_${state.wallX}_${state.wallH}_${state.showRoots}_${state.showLine}_${(state.lineM ?? 0).toFixed(2)}_${(state.lineD ?? 0).toFixed(2)}`;
     if (curveKey === lastCurveKey) return;
     lastCurveKey = curveKey;
 
@@ -600,6 +671,103 @@ export function createLabScene3D(canvasEl) {
       compGroup.add(dropBall);
       addSeg(compGroup, new THREE.Vector3(0, 0, -0.1), new THREE.Vector3(0, state.h0, -0.1), 0.08, axisTickMat);
     }
+
+    // Roots & Negative-Root Dashed Extension (x < 0) + Wall Inequality Safe Interval
+    if (state.showRoots && !m.isVertical) {
+      if (m.rootAlpha < -0.25) {
+        const negPts = [];
+        for (let i = 0; i <= 40; i++) {
+          const rx = lerp(m.rootAlpha, 0, i / 40);
+          const ry = Math.max(0, m.a * rx * rx + m.b * rx + m.c);
+          negPts.push(new THREE.Vector3(rx, ry, 0.02));
+        }
+        const negGeo = new THREE.BufferGeometry().setFromPoints(negPts);
+        const negLine = new THREE.Line(
+          negGeo,
+          new THREE.LineDashedMaterial({ color: '#c084fc', dashSize: 0.75, gapSize: 0.45 })
+        );
+        negLine.computeLineDistances();
+        compGroup.add(negLine);
+
+        const alphaDot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), new THREE.MeshBasicMaterial({ color: '#c084fc' }));
+        alphaDot.position.set(m.rootAlpha, 0, 0.05);
+        compGroup.add(alphaDot);
+        const alphaLbl = makeSpriteLabel(`α=${m.rootAlpha.toFixed(1)}m (物理捨去)`, '#d8b4fe', 9.2, 23);
+        alphaLbl.position.set(m.rootAlpha, 2.2, 0.1);
+        compGroup.add(alphaLbl);
+      }
+
+      const betaDot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), new THREE.MeshBasicMaterial({ color: '#34d399' }));
+      betaDot.position.set(m.rootBeta, 0, 0.05);
+      compGroup.add(betaDot);
+      const betaLbl = makeSpriteLabel(`β=${m.rootBeta.toFixed(1)}m`, '#6ee7b7', 6.4, 24);
+      betaLbl.position.set(m.rootBeta, -1.8, 0.1);
+      compGroup.add(betaLbl);
+
+      if (state.wall && m.delta !== null && m.delta >= 0) {
+        const x1 = Math.max(0, m.wallRoot1);
+        const x2 = m.wallRoot2;
+        const hPts = [new THREE.Vector3(0, state.wallH, 0.02), new THREE.Vector3(Math.max(m.range + 4, state.wallX + 4), state.wallH, 0.02)];
+        const hLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(hPts),
+          new THREE.LineDashedMaterial({ color: '#34d399', dashSize: 0.6, gapSize: 0.4, transparent: true, opacity: 0.45 })
+        );
+        hLine.computeLineDistances();
+        compGroup.add(hLine);
+
+        if (x2 > x1 + 0.1) {
+          addSeg(
+            compGroup,
+            new THREE.Vector3(x1, state.wallH, 0.06),
+            new THREE.Vector3(x2, state.wallH, 0.06),
+            0.14,
+            new THREE.MeshBasicMaterial({ color: '#34d399' })
+          );
+          [x1, x2].forEach((rx) => {
+            const rd = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), new THREE.MeshBasicMaterial({ color: '#34d399' }));
+            rd.position.set(rx, state.wallH, 0.08);
+            compGroup.add(rd);
+          });
+        }
+      }
+    }
+
+    // Simultaneous Straight Line y = mx + d + Intersection Markers
+    if (state.showLine && !m.isVertical) {
+      const mL = state.lineM ?? 0.28;
+      const dL = state.lineD ?? 4.0;
+      const xMin = state.showRoots && m.rootAlpha < -0.5 ? m.rootAlpha - 2 : -4;
+      const xMax = Math.max(m.range + 6, state.wall ? state.wallX + 8 : 44);
+      const yMin = mL * xMin + dL;
+      const yMax = mL * xMax + dL;
+      addSeg(
+        compGroup,
+        new THREE.Vector3(xMin, yMin, 0.08),
+        new THREE.Vector3(xMax, yMax, 0.08),
+        tubeR * 0.72,
+        new THREE.MeshBasicMaterial({ color: '#e879f9' })
+      );
+      const lSign = dL >= 0 ? '+' : '−';
+      const lLbl = makeSpriteLabel(`y = ${mL.toFixed(2)}x ${lSign} ${Math.abs(dL).toFixed(1)}`, '#f0abfc', 10.5, 24);
+      lLbl.position.set(xMax - 4, clamp(yMax + 1.8, 2, 38), 0.12);
+      compGroup.add(lLbl);
+
+      m.lineIntersections.forEach((pt, idx) => {
+        const isTan = m.lineStatus === 'tangent';
+        const col = isTan ? '#fbbf24' : '#e879f9';
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), new THREE.MeshBasicMaterial({ color: col }));
+        dot.position.set(pt.x, pt.y, 0.12);
+        compGroup.add(dot);
+        const iLbl = makeSpriteLabel(
+          `${isTan ? '切點 ' : `P${idx + 1} `}(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`,
+          col,
+          8.2,
+          22
+        );
+        iLbl.position.set(pt.x, pt.y + 2.1 + (idx % 2) * 1.4, 0.15);
+        compGroup.add(iLbl);
+      });
+    }
   }
 
   function resize(w, h) {
@@ -622,8 +790,9 @@ export function createLabScene3D(canvasEl) {
   }
 
   function render(state, pinsList, instantCam = false) {
-    buildAxes(Boolean(state.compareMoon));
     const m = computeMetrics(state);
+    const negXExt = state.showRoots && !m.isVertical && m.rootAlpha < -0.5 ? m.rootAlpha : -4;
+    buildAxes(Boolean(state.compareMoon), negXExt);
     rebuildCurves(state, m);
 
     const frac = clamp01(m.cur.t / Math.max(0.05, m.tStop));
@@ -768,13 +937,15 @@ export function createLabScene3D(canvasEl) {
     landingRing.visible = !m.hitWallAtWall && !m.isVertical;
     landingRing.position.set(clamp(m.range, 1, 230), 0.04, 0);
 
-    // Dynamic Camera Framing (supports 200 m Moon arc + Landing Focus + Follow)
+    // Dynamic Camera Framing (supports negative roots x < 0, 200 m Moon arc, Landing Focus & Follow)
+    const minSpanX = state.showRoots && !m.isVertical && m.rootAlpha < -1.0 ? Math.max(-44, m.rootAlpha - 4) : 0;
     const maxSpanX = Math.max(
       m.isVertical ? 14 : m.range,
       state.wall ? state.wallX + 8 : 30,
       state.compareMoon ? m.moonRange + 8 : 0,
       26
     );
+    const spanW = maxSpanX - minSpanX;
     const maxSpanY = Math.max(
       m.k,
       state.wall ? state.wallH + 6 : 14,
@@ -790,8 +961,8 @@ export function createLabScene3D(canvasEl) {
       camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
       camState.dist = 28;
     } else if (camState.view !== 'custom') {
-      camState.target.set(maxSpanX * 0.48, maxSpanY * 0.56, 0);
-      const fitW = (maxSpanX * 1.18) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+      camState.target.set((minSpanX + maxSpanX) * 0.48, maxSpanY * 0.56, 0);
+      const fitW = (spanW * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
       const fitH = (maxSpanY * 1.52) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
       camState.dist = clamp(Math.max(fitW, fitH, 26), 24, 340);
     }

@@ -206,6 +206,47 @@
     }
     .warn-strip.show { display: block; }
 
+    .sign-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .sign-chip {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.12);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.30);
+    }
+    .sign-chip.zero { background: rgba(251, 191, 36, 0.14); color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
+    .sign-chip.neg { background: rgba(251, 113, 133, 0.14); color: #fecdd3; border-color: rgba(251, 113, 133, 0.4); }
+    .cts-toggle {
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(15, 23, 42, 0.88);
+      color: #7dd3fc;
+      font: 700 10.5px 'Noto Sans HK', 'PingFang HK', sans-serif;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .cts-toggle.active { background: rgba(56, 189, 248, 0.24); color: #fff; }
+    .cts-box {
+      display: none;
+      margin-top: 5px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      font-family: 'Noto Serif HK', 'PingFang HK', serif;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+    .cts-box.open { display: block; }
+    .vieta-row { font-size: 11px; color: #a7f3d0; margin-top: 4px; font-weight: 600; display: none; }
+    .vieta-row.show { display: block; }
+    .line-badge { background: rgba(232, 121, 249, 0.15); color: #f5d0fe; border: 1px solid rgba(232, 121, 249, 0.5); }
+    .line-badge.tan { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.6); }
+    .line-badge.none { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.45); }
+
     .energy-title { font-size: 11px; color: #94a3b8; margin-top: 5px; font-weight: 700; }
     .energy-bars { margin-top: 3px; display: flex; flex-direction: column; gap: 3px; }
     .ebar-row { display: grid; grid-template-columns: 62px 1fr 48px; align-items: center; gap: 6px; font-size: 11px; }
@@ -415,10 +456,20 @@
           <button class="mob-tab" data-mtab="hide" id="mtab-hide"></button>
         </div>
         <div class="hud-card maths" id="card-maths">
-          <div class="hud-title"><span id="lbl-hud-maths"></span><span id="val-vertex" style="color:#7dd3fc"></span></div>
+          <div class="hud-title">
+            <span id="lbl-hud-maths"></span>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button class="cts-toggle" id="btn-cts"></button>
+              <span id="val-vertex" style="color:#7dd3fc"></span>
+            </div>
+          </div>
           <div class="formula-line" id="val-quad-std"></div>
           <div class="formula-line" id="val-quad-vtx"></div>
+          <div class="cts-box" id="cts-box"></div>
+          <div class="sign-chips" id="sign-chips"></div>
+          <div class="vieta-row" id="val-roots-vieta"></div>
           <div class="delta-badge ok" id="val-delta-badge" style="display:none"></div>
+          <div class="delta-badge line-badge" id="val-line-badge" style="display:none"></div>
           <div class="warn-strip" id="warn-h0-angles"></div>
         </div>
         <div class="hud-card physics" id="card-physics">
@@ -495,12 +546,21 @@
           <div class="slider-head"><span id="lbl-wallH"></span><b id="num-wallH"></b></div>
           <input type="range" id="sl-wallH" min="2" max="22" step="0.2" value="9.5" />
         </div>
+        <div class="slider-item" id="item-line-m" style="display:none">
+          <div class="slider-head"><span id="lbl-lineM"></span><b id="num-lineM"></b></div>
+          <input type="range" id="sl-lineM" min="-0.6" max="1.2" step="0.02" value="0.28" />
+        </div>
+        <div class="slider-item" id="item-line-d" style="display:none">
+          <div class="slider-head"><span id="lbl-lineD"></span><b id="num-lineD"></b></div>
+          <input type="range" id="sl-lineD" min="-10" max="35" step="0.1" value="4.0" />
+        </div>
       </div>
       <div class="playback-row">
         <button class="pill-btn active" id="btn-play"></button>
         <button class="pill-btn" id="btn-slow"></button>
         <button class="pill-btn" id="btn-reset"></button>
         <input type="range" id="sl-time" min="0" max="1" step="0.005" value="0.5" />
+        <button class="pill-btn quiz" id="btn-snap-tan" style="display:none"></button>
         <span class="t-readout" id="num-time">t = 0.00 s</span>
       </div>
     </footer>

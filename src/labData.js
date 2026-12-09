@@ -16,11 +16,14 @@ export const I18N = {
       wallDelta: '🧱 Δ 跨越高牆',
       horiz: '🏔️ 高台平拋',
       peakTrap: '🏀 最高點伏位',
+      lineTan: '📏 直線聯立／相切',
       moon: '🌙 地球 vs 月球',
     },
     toggles: {
       compareAngles: '📐 30°／60° 比較',
       wall: '🧱 障礙高牆',
+      showRoots: '🔍 實根與負根延伸',
+      showLine: '📏 直線聯立 y=mx+d',
       compareMoon: '🌙 月球 g=1.62 比較',
       dropSphere: '⬇ 自由落體對照',
     },
@@ -30,7 +33,14 @@ export const I18N = {
       h0: '發射高度 h₀ (m)',
       wallX: '牆距 xw (m)',
       wallH: '牆高 Hw (m)',
+      lineM: '直線斜率 m',
+      lineD: '直線截距 d (m)',
     },
+    ctsBtn: '📖 配方法 3 步',
+    snapTanBtn: '✨ 一鍵相切 (Δ=0)',
+    lineTwoPts: 'ΔL > 0 · 相交 2 點',
+    lineTan: 'ΔL ≈ 0 · 剛好相切（1 點）！',
+    lineNoInter: 'ΔL < 0 · 相離（無實數交點）',
     controls: {
       play: '▶ 播放',
       pause: '⏸ 暫停',
@@ -83,11 +93,14 @@ export const I18N = {
       wallDelta: '🧱 Wall Δ Clearance',
       horiz: '🏔️ Cliff Horizontal',
       peakTrap: '🏀 Peak KE Trap',
+      lineTan: '📏 Line & Tangent',
       moon: '🌙 Earth vs Moon',
     },
     toggles: {
       compareAngles: '📐 30° / 60° Compare',
       wall: '🧱 Obstacle Wall',
+      showRoots: '🔍 Roots & x<0 Ext',
+      showLine: '📏 Line y=mx+d',
       compareMoon: '🌙 Moon g=1.62',
       dropSphere: '⬇ Free-Fall Ref',
     },
@@ -97,7 +110,14 @@ export const I18N = {
       h0: 'Height h₀ (m)',
       wallX: 'Wall xw (m)',
       wallH: 'Wall Hw (m)',
+      lineM: 'Line Slope m',
+      lineD: 'Line Intercept d (m)',
     },
+    ctsBtn: '📖 3-Step CTS',
+    snapTanBtn: '✨ Snap Tangent (Δ=0)',
+    lineTwoPts: 'ΔL > 0 · 2 Intersections',
+    lineTan: 'ΔL ≈ 0 · Tangent (1 Point)!',
+    lineNoInter: 'ΔL < 0 · No Real Intersection',
     controls: {
       play: '▶ Play',
       pause: '⏸ Pause',
@@ -139,11 +159,12 @@ export const I18N = {
 };
 
 export const PRESETS = {
-  range45: { u: 22, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: true, compareMoon: false, dropSphere: false, pauseFraction: 0.78 },
-  wallDelta: { u: 23.5, theta: 45, h0: 0, wall: true, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, pauseFraction: 0.72 },
-  horiz: { u: 18, theta: 0, h0: 14, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: true, pauseFraction: 0.68 },
-  peakTrap: { u: 24, theta: 52, h0: 2, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, pauseFraction: 'peak' },
-  moon: { u: 18, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: true, dropSphere: false, pauseFraction: 0.28 },
+  range45: { u: 22, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: true, compareMoon: false, dropSphere: false, showRoots: false, showLine: false, lineM: 0.28, lineD: 4.0, pauseFraction: 0.78 },
+  wallDelta: { u: 23.5, theta: 45, h0: 0, wall: true, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showRoots: true, showLine: false, lineM: 0.28, lineD: 4.0, pauseFraction: 0.72 },
+  horiz: { u: 18, theta: 0, h0: 14, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: true, showRoots: true, showLine: false, lineM: 0.28, lineD: 4.0, pauseFraction: 0.68 },
+  peakTrap: { u: 24, theta: 52, h0: 2, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showRoots: true, showLine: false, lineM: 0.28, lineD: 4.0, pauseFraction: 'peak' },
+  lineTan: { u: 22, theta: 48, h0: 2, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showRoots: false, showLine: true, lineM: 0.28, lineD: 4.0, pauseFraction: 0.65 },
+  moon: { u: 18, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: true, dropSphere: false, showRoots: false, showLine: false, lineM: 0.28, lineD: 4.0, pauseFraction: 0.28 },
 };
 
 export const EXAM_PINS = [
@@ -364,6 +385,38 @@ export const MC_QUESTIONS = [
       opts: ['A. |a| shrinks ~6× on Moon, widening parabola & extending range ~6×', 'B. |a| grows 6×, narrowing curve', 'C. a stays fixed while b increases', 'D. Range stays unchanged'],
       ans: 0,
       exp: 'Since a = −g/(2u²cos²θ), Moon g ≈ 1/6 Earth shrinks |a| ~6×, stretching max height and range to ~200 m while b = tan θ stays constant.',
+    },
+  },
+  {
+    id: 5,
+    setup: { preset: 'horiz', lens: 'maths', timeFrac: 0.72 },
+    zh: {
+      q: '【負根與韋達定理】高台平拋（θ = 0°, h₀ = 14 m）令一次項 b = 0。解 y(x) = 0 得數學兩根 α, β，為何物理只取 β 而捨去 α？',
+      opts: ['A. 因 α < 0 對應 t < 0（發射前的數學反演延伸），非實際飛行', 'B. 因二次函數於 x < 0 無定義', 'C. 因 α + β 永遠大於 2h', 'D. 因重力會改變正負號'],
+      ans: 0,
+      exp: '觀察紫色虛線延伸：數學上拋物線在負軸對稱，且 α + β = −b/a = 2h = 0；物理上時間由 t = 0 開始向右飛，故負根 α = −30.4 m 必須捨去！',
+    },
+    en: {
+      q: '[Negative Root & Vieta] Horizontal throw (θ = 0°, h₀ = 14 m) has b = 0. Why does physics reject mathematical root α < 0 of y(x) = 0?',
+      opts: ['A. α < 0 corresponds to t < 0 backward before launch, not real flight', 'B. Quadratic functions are undefined for x < 0', 'C. α + β is always greater than 2h', 'D. Gravity flips sign for negative x'],
+      ans: 0,
+      exp: 'See the violet dashed extension: mathematically the parabola is symmetric with α + β = −b/a = 2h = 0, while physically flight starts at t = 0!',
+    },
+  },
+  {
+    id: 6,
+    setup: { preset: 'lineTan', lens: 'maths', timeFrac: 0.65 },
+    zh: {
+      q: '【拋物線 × 直線相切】聯立二次拋物線 y = ax² + bx + c 與直線 y = mx + d，若直線剛好相切（只有 1 個交點），必須滿足咩條件？',
+      opts: ['A. ΔL = (b − m)² − 4a(c − d) = 0', 'B. b² − 4ac = 0', 'C. m = 0', 'D. d = c'],
+      ans: 0,
+      exp: '消去 y 得 ax² + (b − m)x + (c − d) = 0；剛好相切即二重實根，判別式 ΔL = (b − m)² − 4a(c − d) 必須等於 0！試下按「一鍵相切」親眼驗證！',
+    },
+    en: {
+      q: '[Line Tangency] Solving y = ax² + bx + c with straight line y = mx + d yields a single tangent point when which holds?',
+      opts: ['A. ΔL = (b − m)² − 4a(c − d) = 0', 'B. b² − 4ac = 0', 'C. m = 0', 'D. d = c'],
+      ans: 0,
+      exp: 'Eliminating y gives ax² + (b − m)x + (c − d) = 0; tangency requires a repeated root, so ΔL = (b − m)² − 4a(c − d) = 0!',
     },
   },
 ];
