@@ -22,7 +22,7 @@ const state = {
   dropSphere: false,
   t: 1.4,
   playing: true,
-  slowMo: false,
+  speedMult: 0.5,
   showPins: true,
   mobHudTab: 'maths',
   activePinId: null,
@@ -116,7 +116,7 @@ function buildStaticControls() {
   });
 
   document.getElementById('btn-play').textContent = state.playing ? txt.controls.pause : txt.controls.play;
-  document.getElementById('btn-slow').textContent = state.slowMo ? txt.controls.slow : txt.controls.normal;
+  updateSpeedBtn();
   document.getElementById('btn-reset').textContent = txt.controls.reset;
 
   if (state.activePinId) openPin(state.activePinId);
@@ -469,13 +469,24 @@ document.getElementById('quiz-next').onclick = () => openQuizIdx((state.quizIdx 
   };
 });
 
+const SPEED_CYCLE = [0.5, 0.25, 1.0];
+function updateSpeedBtn() {
+  const txt = I18N[state.lang].controls;
+  const btn = document.getElementById('btn-slow');
+  if (state.speedMult === 0.5) btn.textContent = txt.speed05;
+  else if (state.speedMult === 0.25) btn.textContent = txt.speed025;
+  else btn.textContent = txt.speed10;
+  btn.classList.toggle('active', state.speedMult !== 1.0);
+}
+
 document.getElementById('btn-play').onclick = () => {
   state.playing = !state.playing;
   document.getElementById('btn-play').textContent = state.playing ? I18N[state.lang].controls.pause : I18N[state.lang].controls.play;
 };
 document.getElementById('btn-slow').onclick = () => {
-  state.slowMo = !state.slowMo;
-  document.getElementById('btn-slow').textContent = state.slowMo ? I18N[state.lang].controls.slow : I18N[state.lang].controls.normal;
+  const idx = SPEED_CYCLE.indexOf(state.speedMult);
+  state.speedMult = SPEED_CYCLE[(idx + 1) % SPEED_CYCLE.length];
+  updateSpeedBtn();
 };
 document.getElementById('btn-reset').onclick = () => {
   state.t = 0;
@@ -542,7 +553,7 @@ function loop(now) {
   if (state.playing) {
     const m = computeMetrics(state);
     const baseSpd = state.compareMoon ? 2.2 : 1.0;
-    const spd = state.slowMo ? baseSpd * 0.25 : baseSpd;
+    const spd = baseSpd * state.speedMult;
     state.t += dt * spd;
     if (state.t >= m.tAnimMax + 0.65) state.t = 0;
   }

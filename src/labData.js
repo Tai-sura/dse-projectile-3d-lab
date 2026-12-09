@@ -34,8 +34,9 @@ export const I18N = {
     controls: {
       play: '▶ 播放',
       pause: '⏸ 暫停',
-      slow: '0.25x 慢動作',
-      normal: '1.0x 原速',
+      speed05: '0.5x 慢速',
+      speed025: '0.25x 極慢',
+      speed10: '1.0x 原速',
       reset: '↺ 重播',
     },
     views: {
@@ -100,8 +101,9 @@ export const I18N = {
     controls: {
       play: '▶ Play',
       pause: '⏸ Pause',
-      slow: '0.25x Slow-Mo',
-      normal: '1.0x Normal',
+      speed05: '0.5x Slow',
+      speed025: '0.25x Ultra-Slow',
+      speed10: '1.0x Normal',
       reset: '↺ Replay',
     },
     views: {
