@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EARTH_G, MOON_G } from './labData.js';
+import { EARTH_G, MOON_G, fmtSig } from './labData.js';
 import { createEarthGroup, createMoonGroup } from './planetModels.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -98,8 +98,13 @@ export function computeMetrics(params) {
       const CL = c - lineD;
       deltaLine = BL * BL - 4 * a * CL;
       tangentD = c - (BL * BL) / (4 * a);
-      if (Math.abs(deltaLine) <= 0.015) {
+      if (Math.abs(deltaLine) <= 1e-4) {
+        deltaLine = 0;
         lineStatus = 'tangent';
+        const xT = -BL / (2 * a);
+        lineIntersections = [{ x: xT, y: lineM * xT + lineD }];
+      } else if (Math.abs(deltaLine) <= 0.015) {
+        lineStatus = 'near_tangent';
         const xT = -BL / (2 * a);
         lineIntersections = [{ x: xT, y: lineM * xT + lineD }];
       } else if (deltaLine > 0.015) {
@@ -155,10 +160,10 @@ export function computeMetrics(params) {
           stopX = wallX;
         }
       } else {
-        // Wall is beyond landing range! Ball hits ground at x = range before reaching wall.
-        wallStatus = delta < -1e-4 ? 'hit_low_peak' : 'hit_wrong_dist';
+        // Wall is beyond landing range: ball lands at x = range before reaching wall.
+        wallStatus = 'beyond_range';
         clearedWall = false;
-        hitWall = true;
+        hitWall = false;
         hitWallAtWall = false;
         tStop = tFlight;
         stopX = range;
@@ -290,12 +295,13 @@ function makeSpriteLabel(text, color = '#ffe59e', scaleW = 5.2, fontSize = 28) {
   return sp;
 }
 
-export function createLabScene3D(canvasEl) {
+export function createLabScene3D(canvasEl, { onInteract } = {}) {
+  const preserveBuf = new URLSearchParams(window.location.search).has('capture');
   const renderer = new THREE.WebGLRenderer({
     canvas: canvasEl,
     antialias: true,
     powerPreference: 'high-performance',
-    preserveDrawingBuffer: true,
+    preserveDrawingBuffer: preserveBuf,
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -542,35 +548,53 @@ export function createLabScene3D(canvasEl) {
 
   let moonLiveMesh = null;
 
-  // Pointer Orbit
+  // Pointer Orbit with Pointer Capture
   let dragging = false;
+  let activePointerId = null;
   let lastX = 0;
   let lastY = 0;
   canvasEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
     dragging = true;
+    activePointerId = e.pointerId;
+    if (canvasEl.setPointerCapture) {
+      try { canvasEl.setPointerCapture(e.pointerId); } catch (_) {}
+    }
     lastX = e.clientX;
     lastY = e.clientY;
     camState.view = 'custom';
+    onInteract?.();
   });
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+  canvasEl.addEventListener('pointermove', (e) => {
+    if (!dragging || e.pointerId !== activePointerId) return;
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
     lastX = e.clientX;
     lastY = e.clientY;
     camState.yaw -= dx * 0.0065;
     camState.pitch = clamp(camState.pitch + dy * 0.0055, -0.15, 1.35);
+    onInteract?.();
   });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  const endDrag = (e) => {
+    if (e.pointerId !== activePointerId) return;
+    dragging = false;
+    activePointerId = null;
+    if (canvasEl.releasePointerCapture) {
+      try { canvasEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    }
+  };
+  canvasEl.addEventListener('pointerup', endDrag);
+  canvasEl.addEventListener('pointercancel', endDrag);
   canvasEl.addEventListener('wheel', (e) => {
     e.preventDefault();
     camState.dist = clamp(camState.dist + e.deltaY * 0.045, 14, 340);
+    onInteract?.();
   }, { passive: false });
 
   let lastCurveKey = '';
 
   function rebuildCurves(state, m) {
-    const curveKey = `${state.u.toFixed(2)}_${state.theta.toFixed(1)}_${state.h0.toFixed(1)}_${state.compareAngles}_${state.compareMoon}_${state.dropSphere}_${state.wall}_${state.wallX}_${state.wallH}_${state.showRoots}_${state.showLine}_${(state.lineM ?? 0).toFixed(2)}_${(state.lineD ?? 0).toFixed(2)}`;
+    const curveKey = `${state.u.toFixed(2)}_${state.theta.toFixed(1)}_${state.h0.toFixed(1)}_${state.compareAngles}_${state.compareMoon}_${state.dropSphere}_${state.wall}_${state.wallX}_${state.wallH}_${state.showRoots}_${state.showLine}_${(state.lineM ?? 0).toFixed(4)}_${(state.lineD ?? 0).toFixed(5)}`;
     if (curveKey === lastCurveKey) return;
     lastCurveKey = curveKey;
 
@@ -692,7 +716,7 @@ export function createLabScene3D(canvasEl) {
         const alphaDot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), new THREE.MeshBasicMaterial({ color: '#c084fc' }));
         alphaDot.position.set(m.rootAlpha, 0, 0.05);
         compGroup.add(alphaDot);
-        const alphaLbl = makeSpriteLabel(`α=${m.rootAlpha.toFixed(1)}m (物理捨去)`, '#d8b4fe', 9.2, 23);
+        const alphaLbl = makeSpriteLabel(`α=${fmtSig(m.rootAlpha)}m (物理捨去)`, '#d8b4fe', 9.2, 23);
         alphaLbl.position.set(m.rootAlpha, 2.2, 0.1);
         compGroup.add(alphaLbl);
       }
@@ -700,35 +724,55 @@ export function createLabScene3D(canvasEl) {
       const betaDot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), new THREE.MeshBasicMaterial({ color: '#34d399' }));
       betaDot.position.set(m.rootBeta, 0, 0.05);
       compGroup.add(betaDot);
-      const betaLbl = makeSpriteLabel(`β=${m.rootBeta.toFixed(1)}m`, '#6ee7b7', 6.4, 24);
+      const betaLbl = makeSpriteLabel(`β=${fmtSig(m.rootBeta)}m`, '#6ee7b7', 6.4, 24);
       betaLbl.position.set(m.rootBeta, -1.8, 0.1);
       compGroup.add(betaLbl);
+    }
 
-      if (state.wall && m.delta !== null && m.delta >= 0) {
-        const x1 = Math.max(0, m.wallRoot1);
-        const x2 = m.wallRoot2;
-        const hPts = [new THREE.Vector3(0, state.wallH, 0.02), new THREE.Vector3(Math.max(m.range + 4, state.wallX + 4), state.wallH, 0.02)];
-        const hLine = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(hPts),
-          new THREE.LineDashedMaterial({ color: '#34d399', dashSize: 0.6, gapSize: 0.4, transparent: true, opacity: 0.45 })
+    // Wall Quadratic Inequality Safe (green) vs Danger (rose) Intervals at y = wallH
+    if (state.wall && !m.isVertical && m.delta !== null && m.delta >= 0) {
+      const x1 = Math.max(0, m.wallRoot1);
+      const x2 = m.wallRoot2;
+      const maxXLine = Math.max(m.range + 2, state.wallX + 4);
+      const hPts = [new THREE.Vector3(0, state.wallH, 0.02), new THREE.Vector3(maxXLine, state.wallH, 0.02)];
+      const hLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(hPts),
+        new THREE.LineDashedMaterial({ color: '#34d399', dashSize: 0.6, gapSize: 0.4, transparent: true, opacity: 0.4 })
+      );
+      hLine.computeLineDistances();
+      compGroup.add(hLine);
+
+      if (x1 > 0.25) {
+        addSeg(
+          compGroup,
+          new THREE.Vector3(0, state.wallH, 0.05),
+          new THREE.Vector3(x1, state.wallH, 0.05),
+          0.09,
+          new THREE.MeshBasicMaterial({ color: '#fb7185', transparent: true, opacity: 0.72 })
         );
-        hLine.computeLineDistances();
-        compGroup.add(hLine);
-
-        if (x2 > x1 + 0.1) {
-          addSeg(
-            compGroup,
-            new THREE.Vector3(x1, state.wallH, 0.06),
-            new THREE.Vector3(x2, state.wallH, 0.06),
-            0.14,
-            new THREE.MeshBasicMaterial({ color: '#34d399' })
-          );
-          [x1, x2].forEach((rx) => {
-            const rd = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), new THREE.MeshBasicMaterial({ color: '#34d399' }));
-            rd.position.set(rx, state.wallH, 0.08);
-            compGroup.add(rd);
-          });
-        }
+      }
+      if (x2 > x1 + 0.1) {
+        addSeg(
+          compGroup,
+          new THREE.Vector3(x1, state.wallH, 0.06),
+          new THREE.Vector3(x2, state.wallH, 0.06),
+          0.14,
+          new THREE.MeshBasicMaterial({ color: '#34d399' })
+        );
+        [x1, x2].forEach((rx) => {
+          const rd = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), new THREE.MeshBasicMaterial({ color: '#34d399' }));
+          rd.position.set(rx, state.wallH, 0.08);
+          compGroup.add(rd);
+        });
+      }
+      if (maxXLine > x2 + 0.35) {
+        addSeg(
+          compGroup,
+          new THREE.Vector3(x2, state.wallH, 0.05),
+          new THREE.Vector3(maxXLine, state.wallH, 0.05),
+          0.09,
+          new THREE.MeshBasicMaterial({ color: '#fb7185', transparent: true, opacity: 0.72 })
+        );
       }
     }
 
@@ -748,18 +792,20 @@ export function createLabScene3D(canvasEl) {
         new THREE.MeshBasicMaterial({ color: '#e879f9' })
       );
       const lSign = dL >= 0 ? '+' : '−';
-      const lLbl = makeSpriteLabel(`y = ${mL.toFixed(2)}x ${lSign} ${Math.abs(dL).toFixed(1)}`, '#f0abfc', 10.5, 24);
-      lLbl.position.set(xMax - 4, clamp(yMax + 1.8, 2, 38), 0.12);
+      const labelX = clamp(Math.min(xMax - 5, m.h + 10), 4, Math.max(12, xMax - 5));
+      const labelY = clamp(mL * labelX + dL + 2.0, 2.2, Math.max(11, m.k + 4));
+      const lLbl = makeSpriteLabel(`y = ${fmtSig(mL)}x ${lSign} ${fmtSig(Math.abs(dL))}`, '#f0abfc', 10.5, 24);
+      lLbl.position.set(labelX, labelY, 0.12);
       compGroup.add(lLbl);
 
       m.lineIntersections.forEach((pt, idx) => {
-        const isTan = m.lineStatus === 'tangent';
+        const isTan = m.lineStatus === 'tangent' || m.lineStatus === 'near_tangent';
         const col = isTan ? '#fbbf24' : '#e879f9';
         const dot = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), new THREE.MeshBasicMaterial({ color: col }));
         dot.position.set(pt.x, pt.y, 0.12);
         compGroup.add(dot);
         const iLbl = makeSpriteLabel(
-          `${isTan ? '切點 ' : `P${idx + 1} `}(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`,
+          `${isTan ? '切點 ' : `P${idx + 1} `}(${fmtSig(pt.x)}, ${fmtSig(pt.y)})`,
           col,
           8.2,
           22
@@ -926,11 +972,18 @@ export function createLabScene3D(canvasEl) {
       wallEdges.scale.set(1, state.wallH, 1);
       wallEdges.position.set(state.wallX, state.wallH * 0.5, 0);
 
-      const wallColor = m.wallStatus === 'grazing' ? '#fbbf24' : m.clearedWall ? '#34d399' : '#fb7185';
+      const wallColor =
+        m.wallStatus === 'beyond_range'
+          ? '#94a3b8'
+          : m.wallStatus === 'grazing'
+            ? '#fbbf24'
+            : m.clearedWall
+              ? '#34d399'
+              : '#fb7185';
       wallBox.material.color.set(wallColor);
       wallEdges.material.color.set(wallColor);
       wallTargetRing.material.color.set(wallColor);
-      wallTargetRing.visible = m.yAtWall !== null && m.yAtWall > 0;
+      wallTargetRing.visible = m.wallStatus !== 'beyond_range' && m.yAtWall !== null && m.yAtWall > 0;
       if (wallTargetRing.visible) wallTargetRing.position.set(state.wallX, m.yAtWall, 0.05);
     }
 
@@ -978,6 +1031,10 @@ export function createLabScene3D(canvasEl) {
     camera.position.copy(camState.curPos);
     camera.lookAt(camState.curLook);
 
+    const camSettled =
+      camState.curPos.distanceToSquared(tgtPos) < 1e-4 &&
+      camState.curLook.distanceToSquared(camState.target) < 1e-4;
+
     renderer.render(scene, camera);
 
     const rectW = canvasEl.clientWidth || renderer.domElement.width;
@@ -989,7 +1046,7 @@ export function createLabScene3D(canvasEl) {
       if (contextHidden) return { id: p.id, x: 0, y: 0, visible: false };
       const [px, py, pz] = p.getPos(m);
       const vec = new THREE.Vector3(px, py, pz).project(camera);
-      const visible = vec.z < 1 && vec.x > -0.90 && vec.x < 0.90 && vec.y > -0.84 && vec.y < 0.84;
+      const visible = vec.z < 1 && vec.x > -0.96 && vec.x < 0.96 && vec.y > -0.94 && vec.y < 0.94;
       return {
         id: p.id,
         x: (vec.x * 0.5 + 0.5) * rectW,
@@ -998,7 +1055,7 @@ export function createLabScene3D(canvasEl) {
       };
     });
 
-    return { metrics: m, pinsProjected };
+    return { metrics: m, pinsProjected, camSettled };
   }
 
   function getPlanetState() {

@@ -3,11 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="HKDSE 數學二次函數 × 物理拋體運動 3D 互動實驗室：配方法、判別式、二次不等式、直線相切、軌跡方程與地球月球重力對比。" />
+  <meta property="og:title" content="HKDSE 數學 × 物理 · 3D 拋體實驗室" />
+  <meta property="og:description" content="以 3D 互動視覺化打通 HKDSE 二次函數、判別式、直線相切與拋體運動力學。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23040711'/><path d='M10 50 Q32 8 54 50' fill='none' stroke='%23fbbf24' stroke-width='5' stroke-linecap='round'/><circle cx='32' cy='29' r='5' fill='%2338bdf8'/></svg>" />
   <title>HKDSE 數學 × 物理 · 3D 拋體實驗室</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;600;700;800;900&family=Noto+Serif+HK:ital,wght@0,600;1,600;1,700&display=swap" rel="stylesheet" />
-  <style>:root {
+  <style>
+:root {
       --bg: #040711;
       --glass: rgba(8, 15, 32, 0.84);
       --glass-strong: rgba(6, 11, 24, 0.94);
@@ -20,6 +25,13 @@
       --muted: #94a3b8;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
     html, body {
       margin: 0;
       padding: 0;
@@ -121,6 +133,7 @@
       width: 100%;
       height: 100%;
       cursor: grab;
+      touch-action: none;
     }
     #gl-canvas:active { cursor: grabbing; }
 
@@ -192,6 +205,7 @@
     .delta-badge.ok { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.45); }
     .delta-badge.graze { background: rgba(251, 191, 36, 0.18); color: #fde68a; border: 1px solid rgba(251,191,36,0.55); }
     .delta-badge.bad { background: rgba(251, 113, 133, 0.18); color: #fda4af; border: 1px solid rgba(251,113,133,0.5); }
+    .delta-badge.beyond { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.5); }
 
     .warn-strip {
       margin-top: 5px;
@@ -231,16 +245,41 @@
     .cts-box {
       display: none;
       margin-top: 5px;
-      padding: 5px 8px;
+      padding: 6px 8px;
       border-radius: 8px;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.90);
       border: 1px solid rgba(56, 189, 248, 0.32);
       font-family: 'Noto Serif HK', 'PingFang HK', serif;
       font-size: 11px;
-      line-height: 1.45;
+      line-height: 1.48;
       color: #e2e8f0;
     }
     .cts-box.open { display: block; }
+    .cts-tabs { display: flex; gap: 4px; margin-bottom: 5px; font-family: 'Noto Sans HK', sans-serif; }
+    .cts-tab {
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.85);
+      color: #94a3b8;
+      font: 700 10px 'Noto Sans HK', sans-serif;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .cts-tab.active { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #e0f2fe; }
+    .cts-content { overflow-wrap: anywhere; }
+    .domain-row { font-size: 10.5px; color: #94a3b8; margin-top: 4px; }
+    .lo-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .lo-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .lo-tag.core { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
+    .lo-tag.ks3 { background: rgba(251, 191, 36, 0.14); color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
+    .lo-tag.m2 { background: rgba(249, 115, 22, 0.16); color: #fdba74; border-color: rgba(249, 115, 22, 0.45); }
+    .lo-tag.phy { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
     .vieta-row { font-size: 11px; color: #a7f3d0; margin-top: 4px; font-weight: 600; display: none; }
     .vieta-row.show { display: block; }
     .line-badge { background: rgba(232, 121, 249, 0.15); color: #f5d0fe; border: 1px solid rgba(232, 121, 249, 0.5); }
@@ -344,8 +383,11 @@
     .slider-head b { color: var(--gold); font-variant-numeric: tabular-nums; }
     input[type="range"] { width: 100%; accent-color: #fbbf24; cursor: pointer; margin: 0; }
 
-    .playback-row { display: grid; grid-template-columns: auto auto auto 1fr auto; gap: 6px; align-items: center; }
-    .t-readout { font-size: 11.5px; font-variant-numeric: tabular-nums; color: #7dd3fc; min-width: 72px; text-align: right; }
+    .playback-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .playback-row .pill-btn { white-space: nowrap; flex-shrink: 0; }
+    #sl-time { flex: 1 1 70px; min-width: 48px; }
+    #btn-snap-tan { white-space: nowrap; flex-shrink: 0; }
+    .t-readout { font-size: 11.5px; font-variant-numeric: tabular-nums; color: #7dd3fc; min-width: 68px; text-align: right; white-space: nowrap; flex-shrink: 0; }
 
     /* MC QUIZ MODAL */
     .quiz-overlay {
@@ -370,8 +412,9 @@
       padding: 14px 16px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
     }
-    .quiz-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .quiz-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
     .quiz-title { font-size: 13.5px; font-weight: 800; color: var(--gold); }
+    .quiz-score-pill { font-size: 11.5px; font-weight: 700; color: #6ee7b7; background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.38); padding: 2px 9px; border-radius: 999px; }
     .quiz-q { font-size: 14px; line-height: 1.48; font-weight: 700; margin-bottom: 10px; color: #f8fafc; }
     .quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .quiz-opt {
@@ -384,11 +427,15 @@
       text-align: left;
       cursor: pointer;
     }
+    .quiz-opt:disabled { cursor: default; }
     .quiz-opt.correct { border-color: var(--emerald); background: rgba(52, 211, 153, 0.22); color: #a7f3d0; }
     .quiz-opt.wrong { border-color: var(--rose); background: rgba(251, 113, 133, 0.22); color: #fecdd3; }
     .quiz-exp { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.35); font-size: 12.5px; line-height: 1.45; display: none; }
     .quiz-exp.show { display: block; }
-    .quiz-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 9px; }
+    .quiz-summary { margin-top: 8px; }
+    .quiz-summary-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .quiz-summary-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.8); font-size: 12px; }
+    .quiz-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
 
     .mob-hud-tabs { display: none; gap: 5px; pointer-events: auto; }
     .mob-tab {
@@ -402,22 +449,48 @@
     }
     .mob-tab.active { border-color: var(--gold); color: #fde68a; background: rgba(251, 191, 36, 0.16); }
 
-    /* MOBILE 390px CLEAN RESPONSIVE REFLOW */
+    /* MOBILE PORTRAIT & COMPACT HEIGHT REFLOW */
     @media (max-width: 640px) {
       .topbar { padding: 6px 9px; gap: 5px; }
       .brand { font-size: 12.5px; }
       .lens-btn, .pill-btn { font-size: 11px; padding: 4px 8px; }
       .assumptions-bar { font-size: 10px; padding: 3px 8px; }
+      .stage-wrap { min-height: 160px; }
       .hud-grid { flex-direction: column; gap: 4px; top: 6px; left: 6px; right: 6px; }
       .mob-hud-tabs { display: flex; }
-      .hud-card { width: 100%; max-width: 100%; padding: 6px 9px; border-radius: 10px; }
+      .hud-card { width: 100%; max-width: 100%; max-height: 29dvh; overflow-y: auto; padding: 6px 9px; border-radius: 10px; }
       .hud-card.mob-hide { display: none !important; }
       .hud-title { font-size: 11px; margin-bottom: 2px; }
       .formula-line { font-size: 11.5px; margin: 1px 0; }
       .kv-row { font-size: 11px; }
-      .controls-dock { max-height: 31dvh; overflow-y: auto; padding: 6px 9px; gap: 5px; }
+      .pin-chip { font-size: 10px; padding: 2px 6px; }
+      .controls-dock { max-height: 34dvh; overflow-y: auto; padding: 6px 9px 2px; gap: 5px; }
+      .playback-row { position: sticky; bottom: 0; background: var(--glass-strong); padding: 4px 0 4px; z-index: 6; border-top: 1px solid rgba(148, 163, 184, 0.16); flex-wrap: wrap; row-gap: 4px; column-gap: 5px; }
+      .playback-row .pill-btn { font-size: 10.5px; padding: 3px 7px; }
+      #sl-time { min-width: 65px; flex: 1 1 80px; }
+      .t-readout { min-width: auto; font-size: 10.5px; }
       .sliders-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
       .quiz-opts { grid-template-columns: 1fr; }
+    }
+
+    @media (max-height: 540px) {
+      .topbar { padding: 4px 9px; gap: 4px; }
+      .brand { font-size: 12px; }
+      .lens-btn, .pill-btn { font-size: 11px; padding: 3px 8px; }
+      .assumptions-bar { font-size: 10px; padding: 2px 8px; }
+      .stage-wrap { min-height: 120px; }
+      .hud-grid { flex-direction: column; gap: 4px; top: 5px; left: 8px; right: 8px; }
+      .mob-hud-tabs { display: flex; }
+      .hud-card { width: min(440px, 100%); max-width: 100%; padding: 5px 9px; border-radius: 10px; }
+      .hud-card.mob-hide { display: none !important; }
+      .hud-title { font-size: 11px; margin-bottom: 2px; }
+      .formula-line { font-size: 11px; margin: 1px 0; }
+      .kv-row { font-size: 10.5px; }
+      .controls-dock { max-height: 36dvh; overflow-y: auto; padding: 4px 9px 2px; gap: 4px; }
+      .preset-btn, .toggle-btn, .cam-btn { font-size: 11px; padding: 3px 7px; }
+      .slider-item { padding: 3px 7px; }
+      .sliders-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px; }
+      .playback-row { position: sticky; bottom: 0; background: var(--glass-strong); padding: 4px 0 3px; z-index: 6; border-top: 1px solid rgba(148, 163, 184, 0.16); }
     }
   </style>
   <script type="importmap">
@@ -429,6 +502,7 @@
   </script>
 </head>
 <body>
+  <noscript><div style="padding:16px;background:#7f1d1d;color:#fff;text-align:center;font-family:sans-serif">請啟用 JavaScript 以使用 HKDSE 3D 拋體實驗室 (Please enable JavaScript).</div></noscript>
   <div id="app">
     <header class="topbar">
       <div class="brand"><span class="brand-dot"></span><span id="lbl-brand"></span></div>
@@ -459,17 +533,24 @@
           <div class="hud-title">
             <span id="lbl-hud-maths"></span>
             <div style="display:flex;align-items:center;gap:6px">
-              <button class="cts-toggle" id="btn-cts"></button>
+              <button type="button" class="cts-toggle" id="btn-cts" aria-expanded="false" aria-controls="cts-box"></button>
               <span id="val-vertex" style="color:#7dd3fc"></span>
             </div>
           </div>
           <div class="formula-line" id="val-quad-std"></div>
           <div class="formula-line" id="val-quad-vtx"></div>
-          <div class="cts-box" id="cts-box"></div>
+          <div class="cts-box" id="cts-box">
+            <div class="cts-tabs">
+              <button type="button" class="cts-tab active" id="cts-tab-cts"></button>
+              <button type="button" class="cts-tab" id="cts-tab-locus"></button>
+            </div>
+            <div class="cts-content" id="cts-content"></div>
+          </div>
           <div class="sign-chips" id="sign-chips"></div>
+          <div class="domain-row" id="val-domain-range"></div>
           <div class="vieta-row" id="val-roots-vieta"></div>
-          <div class="delta-badge ok" id="val-delta-badge" style="display:none"></div>
-          <div class="delta-badge line-badge" id="val-line-badge" style="display:none"></div>
+          <div class="delta-badge ok" id="val-delta-badge" aria-live="polite" style="display:none"></div>
+          <div class="delta-badge line-badge" id="val-line-badge" aria-live="polite" style="display:none"></div>
           <div class="warn-strip" id="warn-h0-angles"></div>
         </div>
         <div class="hud-card physics" id="card-physics">
@@ -489,11 +570,12 @@
 
       <div id="pins-layer"></div>
 
-      <div class="pin-drawer" id="pin-drawer">
+      <div class="pin-drawer" id="pin-drawer" role="region" aria-labelledby="pin-d-title">
         <div class="pin-drawer-head">
           <div class="pin-drawer-title" id="pin-d-title"></div>
-          <button class="pin-close" id="pin-d-close">✕</button>
+          <button type="button" class="pin-close" id="pin-d-close" aria-label="關閉考點面板">✕</button>
         </div>
+        <div class="lo-tags" id="pin-d-tags"></div>
         <div class="pin-formula" id="pin-d-formula"></div>
         <div class="pin-sec-lbl" id="pin-d-mark-lbl" style="color:#34d399"></div>
         <div class="pin-sec-txt" id="pin-d-mark"></div>
@@ -501,17 +583,24 @@
         <div class="pin-sec-txt" id="pin-d-trap"></div>
       </div>
 
-      <div class="quiz-overlay" id="quiz-overlay">
+      <div class="quiz-overlay" id="quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
         <div class="quiz-card">
           <div class="quiz-head">
             <div class="quiz-title" id="quiz-title"></div>
-            <button class="pill-btn" id="quiz-close">✕</button>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="quiz-score-pill" id="quiz-score"></span>
+              <button type="button" class="pill-btn" id="quiz-close" aria-label="關閉小測">✕</button>
+            </div>
           </div>
-          <div class="quiz-q" id="quiz-q"></div>
-          <div class="quiz-opts" id="quiz-opts"></div>
-          <div class="quiz-exp" id="quiz-exp"></div>
+          <div class="lo-tags" id="quiz-tags"></div>
+          <div id="quiz-body">
+            <div class="quiz-q" id="quiz-q"></div>
+            <div class="quiz-opts" id="quiz-opts"></div>
+            <div class="quiz-exp" id="quiz-exp" aria-live="polite"></div>
+          </div>
+          <div class="quiz-summary" id="quiz-summary" style="display:none"></div>
           <div class="quiz-foot">
-            <button class="pill-btn quiz" id="quiz-next"></button>
+            <button type="button" class="pill-btn quiz" id="quiz-next"></button>
           </div>
         </div>
       </div>
@@ -527,40 +616,40 @@
       </div>
       <div class="sliders-grid">
         <div class="slider-item">
-          <div class="slider-head"><span id="lbl-u"></span><b id="num-u"></b></div>
+          <div class="slider-head"><label for="sl-u" id="lbl-u"></label><b id="num-u"></b></div>
           <input type="range" id="sl-u" min="6" max="34" step="0.5" value="22" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span id="lbl-theta"></span><b id="num-theta"></b></div>
+          <div class="slider-head"><label for="sl-theta" id="lbl-theta"></label><b id="num-theta"></b></div>
           <input type="range" id="sl-theta" min="0" max="90" step="1" value="45" />
         </div>
         <div class="slider-item">
-          <div class="slider-head"><span id="lbl-h0"></span><b id="num-h0"></b></div>
+          <div class="slider-head"><label for="sl-h0" id="lbl-h0"></label><b id="num-h0"></b></div>
           <input type="range" id="sl-h0" min="0" max="20" step="0.5" value="0" />
         </div>
         <div class="slider-item" id="item-wall-x" style="display:none">
-          <div class="slider-head"><span id="lbl-wallX"></span><b id="num-wallX"></b></div>
+          <div class="slider-head"><label for="sl-wallX" id="lbl-wallX"></label><b id="num-wallX"></b></div>
           <input type="range" id="sl-wallX" min="6" max="55" step="0.5" value="24" />
         </div>
         <div class="slider-item" id="item-wall-h" style="display:none">
-          <div class="slider-head"><span id="lbl-wallH"></span><b id="num-wallH"></b></div>
-          <input type="range" id="sl-wallH" min="2" max="22" step="0.2" value="9.5" />
+          <div class="slider-head"><label for="sl-wallH" id="lbl-wallH"></label><b id="num-wallH"></b></div>
+          <input type="range" id="sl-wallH" min="2" max="22" step="0.1" value="9.5" />
         </div>
         <div class="slider-item" id="item-line-m" style="display:none">
-          <div class="slider-head"><span id="lbl-lineM"></span><b id="num-lineM"></b></div>
+          <div class="slider-head"><label for="sl-lineM" id="lbl-lineM"></label><b id="num-lineM"></b></div>
           <input type="range" id="sl-lineM" min="-0.6" max="1.2" step="0.02" value="0.28" />
         </div>
         <div class="slider-item" id="item-line-d" style="display:none">
-          <div class="slider-head"><span id="lbl-lineD"></span><b id="num-lineD"></b></div>
+          <div class="slider-head"><label for="sl-lineD" id="lbl-lineD"></label><b id="num-lineD"></b></div>
           <input type="range" id="sl-lineD" min="-10" max="35" step="0.1" value="4.0" />
         </div>
       </div>
       <div class="playback-row">
-        <button class="pill-btn active" id="btn-play"></button>
-        <button class="pill-btn" id="btn-slow"></button>
-        <button class="pill-btn" id="btn-reset"></button>
-        <input type="range" id="sl-time" min="0" max="1" step="0.005" value="0.5" />
-        <button class="pill-btn quiz" id="btn-snap-tan" style="display:none"></button>
+        <button type="button" class="pill-btn active" id="btn-play"></button>
+        <button type="button" class="pill-btn" id="btn-slow"></button>
+        <button type="button" class="pill-btn" id="btn-reset"></button>
+        <input type="range" id="sl-time" min="0" max="1" step="0.005" value="0.5" aria-label="飛行時間軸 / Flight Timeline" />
+        <button type="button" class="pill-btn quiz" id="btn-snap-tan" style="display:none"></button>
         <span class="t-readout" id="num-time">t = 0.00 s</span>
       </div>
     </footer>
