@@ -1,57 +1,152 @@
 import * as THREE from 'three';
+import { EARTH_G, MOON_G } from './labData.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const clamp01 = (v) => clamp(v, 0, 1);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-export function computeMetrics(params) {
-  const { u, theta, h0, g, wall, wallX, wallH, t } = params;
-  const rad = (theta * Math.PI) / 180;
-  const cosT = Math.cos(rad);
-  const sinT = Math.sin(rad);
-  const vx0 = Math.max(0.05, u * cosT);
-  const vy0 = u * sinT;
-
-  // y = a*x^2 + b*x + c
-  const a = -g / (2 * vx0 * vx0);
-  const b = Math.tan(rad);
-  const c = h0;
-  const h = -b / (2 * a);
-  const k = a * h * h + b * h + c;
-
-  const discFlight = Math.max(0, vy0 * vy0 + 2 * g * h0);
-  const tFlight = (vy0 + Math.sqrt(discFlight)) / g;
-  const tPeak = Math.max(0, vy0 / g);
-  const range = vx0 * tFlight;
-
-  const yAtWall = a * wallX * wallX + b * wallX + c;
-  const delta = b * b - 4 * a * (c - wallH);
-  const clearedWall = !wall || yAtWall >= wallH;
-
-  // Compute physical time impact if wall collision occurs!
-  const tWall = wall ? wallX / vx0 : Infinity;
-  let tStop = tFlight;
-  let hitWall = false;
-  if (wall && tWall <= tFlight && yAtWall < wallH) {
-    tStop = tWall;
-    hitWall = true;
+class ExactProjectileCurve extends THREE.Curve {
+  constructor(vx0, vy0, h0, g, tSpan, z = 0) {
+    super();
+    this.vx0 = vx0;
+    this.vy0 = vy0;
+    this.h0 = h0;
+    this.g = g;
+    this.tSpan = Math.max(0.05, tSpan);
+    this.z = z;
   }
 
-  const tc = clamp(t, 0, tStop);
+  getPoint(u, target = new THREE.Vector3()) {
+    const t = clamp01(u) * this.tSpan;
+    const x = this.vx0 * t;
+    const y = Math.max(0, this.h0 + this.vy0 * t - 0.5 * this.g * t * t);
+    return target.set(x, y, this.z);
+  }
+}
+
+export function computeMetrics(params) {
+  const { u, theta, h0, wall, wallX, wallH, compareMoon, t } = params;
+  const g = EARTH_G; // Unified HKDSE Earth gravity = 9.81 m s^-2
+  const isVertical = Math.abs(theta - 90) < 0.05;
+
+  let vx0, vy0, a, b, c, h, k, tPeak, tFlight, range;
+  let yAtWall = null;
+  let delta = null;
+  let wallStatus = 'none';
+  let clearedWall = !wall;
+  let hitWall = false;
+  let hitWallAtWall = false;
+  let tStop = 0;
+  let stopX = 0;
+
+  if (isVertical) {
+    vx0 = 0;
+    vy0 = u;
+    a = null;
+    b = null;
+    c = h0;
+    h = 0;
+    k = h0 + (u * u) / (2 * g);
+    tPeak = u / g;
+    tFlight = (u + Math.sqrt(u * u + 2 * g * h0)) / g;
+    range = 0;
+    tStop = tFlight;
+    stopX = 0;
+    if (wall) {
+      wallStatus = 'vertical_never_reaches';
+      clearedWall = true;
+    }
+  } else {
+    const rad = (theta * Math.PI) / 180;
+    vx0 = Math.max(1e-4, u * Math.cos(rad));
+    vy0 = u * Math.sin(rad);
+
+    a = -g / (2 * vx0 * vx0);
+    b = Math.tan(rad);
+    c = h0;
+    h = -b / (2 * a);
+    k = a * h * h + b * h + c;
+
+    tPeak = Math.max(0, vy0 / g);
+    const discFlight = Math.max(0, vy0 * vy0 + 2 * g * h0);
+    tFlight = (vy0 + Math.sqrt(discFlight)) / g;
+    range = vx0 * tFlight;
+
+    tStop = tFlight;
+    stopX = range;
+
+    if (wall) {
+      yAtWall = a * wallX * wallX + b * wallX + c;
+      delta = b * b - 4 * a * (c - wallH);
+      const tWall = wallX / vx0;
+
+      if (wallX <= range + 0.05) {
+        if (Math.abs(yAtWall - wallH) <= 0.18) {
+          wallStatus = 'grazing';
+          clearedWall = true;
+          hitWall = false;
+        } else if (yAtWall > wallH + 0.18) {
+          wallStatus = 'cleared';
+          clearedWall = true;
+          hitWall = false;
+        } else if (delta < -1e-4) {
+          wallStatus = 'hit_low_peak';
+          clearedWall = false;
+          hitWall = true;
+          hitWallAtWall = true;
+          tStop = tWall;
+          stopX = wallX;
+        } else {
+          wallStatus = 'hit_wrong_dist';
+          clearedWall = false;
+          hitWall = true;
+          hitWallAtWall = true;
+          tStop = tWall;
+          stopX = wallX;
+        }
+      } else {
+        // Wall is beyond landing range! Ball hits ground at x = range before reaching wall.
+        wallStatus = delta < -1e-4 ? 'hit_low_peak' : 'hit_wrong_dist';
+        clearedWall = false;
+        hitWall = true;
+        hitWallAtWall = false;
+        tStop = tFlight;
+        stopX = range;
+      }
+    }
+  }
+
+  const tc = clamp(t, 0, Math.max(0.01, tStop));
   const cx = vx0 * tc;
   const cy = Math.max(0, h0 + vy0 * tc - 0.5 * g * tc * tc);
   const vy = vy0 - g * tc;
   const speed = Math.hypot(vx0, vy);
+  const phiDeg = isVertical ? (vy >= 0 ? 90 : -90) : (Math.atan2(vy, vx0) * 180) / Math.PI;
+
   const mass = 1.0;
   const ke = 0.5 * mass * speed * speed;
   const pe = mass * g * cy;
   const totalE = 0.5 * mass * u * u + mass * g * h0;
+
+  // Moon comparison extent for dynamic camera framing (~200 m full arc!)
+  let moonRange = 0;
+  let moonK = 0;
+  let moonTFlight = 0;
+  if (compareMoon && !isVertical) {
+    moonTFlight = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 + 2 * MOON_G * h0))) / MOON_G;
+    moonRange = vx0 * moonTFlight;
+    moonK = h0 + (vy0 * vy0) / (2 * MOON_G);
+  } else if (compareMoon && isVertical) {
+    moonTFlight = (u + Math.sqrt(u * u + 2 * MOON_G * h0)) / MOON_G;
+    moonK = h0 + (u * u) / (2 * MOON_G);
+  }
 
   return {
     u,
     theta,
     h0,
     g,
+    isVertical,
     vx0,
     vy0,
     a,
@@ -62,15 +157,22 @@ export function computeMetrics(params) {
     tPeak,
     tFlight,
     tStop,
-    hitWall,
     range,
+    stopX,
     wall,
     wallX,
     wallH,
     yAtWall,
     delta,
+    wallStatus,
     clearedWall,
-    cur: { t: tc, x: cx, y: cy, vx: vx0, vy, speed, ke, pe, totalE },
+    hitWall,
+    hitWallAtWall,
+    atWallImpact: hitWallAtWall && tc >= tStop - 2e-3,
+    moonRange,
+    moonK,
+    moonTFlight,
+    cur: { t: tc, x: cx, y: cy, vx: vx0, vy, speed, phiDeg, ke, pe, totalE },
   };
 }
 
@@ -90,27 +192,27 @@ function makeGlowTex(inner, mid) {
   return tex;
 }
 
-function makeSpriteLabel(text, color = '#ffe59e') {
+function makeSpriteLabel(text, color = '#ffe59e', scaleW = 5.2, fontSize = 28) {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 72;
+  c.width = 320;
+  c.height = 80;
   const ctx = c.getContext('2d');
-  ctx.font = '700 30px "Noto Sans HK", sans-serif';
+  ctx.font = `700 ${fontSize}px "Noto Sans HK", "PingFang HK", "Microsoft JhengHei", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = color;
   ctx.shadowBlur = 10;
   ctx.fillStyle = color;
-  ctx.fillText(text, 128, 36);
+  ctx.fillText(text, 160, 40);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
   const sp = new THREE.Sprite(mat);
-  sp.scale.set(4.6, 1.3, 1);
+  sp.scale.set(scaleW, scaleW * 0.25, 1);
   return sp;
 }
 
-export function createLabScene3D(canvasEl, onSelectPin) {
+export function createLabScene3D(canvasEl) {
   const renderer = new THREE.WebGLRenderer({
     canvas: canvasEl,
     antialias: true,
@@ -124,50 +226,49 @@ export function createLabScene3D(canvasEl, onSelectPin) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#040711');
-  scene.fog = new THREE.FogExp2('#040711', 0.0055);
+  scene.fog = new THREE.FogExp2('#040711', 0.0022);
 
-  const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.2, 400);
+  const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.2, 950);
 
-  // Smooth Spherical Orbit State
   const camState = {
     view: '3d',
-    yaw: -0.34,
-    pitch: 0.22,
+    yaw: -0.32,
+    pitch: 0.21,
     dist: 42,
     target: new THREE.Vector3(20, 9.5, 0),
     curPos: new THREE.Vector3(8, 18, 42),
     curLook: new THREE.Vector3(20, 9.5, 0),
   };
 
-  // Ambient Stars & Bokeh Cosmos
+  // Ambient Stars
   const goldBokeh = makeGlowTex('rgba(255,220,145,0.85)', 'rgba(245,175,55,0.18)');
   const cyanBokeh = makeGlowTex('rgba(140,215,255,0.75)', 'rgba(56,189,248,0.14)');
   const stars = new THREE.Group();
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 120; i++) {
     const sp = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: i % 3 === 0 ? cyanBokeh : goldBokeh,
         transparent: true,
-        opacity: 0.25 + (i % 4) * 0.08,
+        opacity: 0.24 + (i % 4) * 0.07,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    sp.position.set((((i * 271) % 1000) / 1000 - 0.35) * 140, (((i * 499) % 1000) / 1000 - 0.1) * 65, (((i * 733) % 1000) / 1000 - 0.5) * 80 - 14);
-    const sc = 0.65 + (i % 5) * 0.35;
+    sp.position.set((((i * 271) % 1000) / 1000 - 0.15) * 280, (((i * 499) % 1000) / 1000 - 0.05) * 110, (((i * 733) % 1000) / 1000 - 0.5) * 140 - 20);
+    const sc = 0.8 + (i % 5) * 0.45;
     sp.scale.set(sc, sc, 1);
     stars.add(sp);
   }
   scene.add(stars);
 
-  // Floor Grid + Subtle Glow Plane
-  const grid = new THREE.GridHelper(140, 28, 0x38bdf8, 0x132744);
-  grid.position.set(45, -0.02, 0);
+  // Floor Grid (wide enough for 200 m Moon range!)
+  const grid = new THREE.GridHelper(320, 32, 0x38bdf8, 0x132744);
+  grid.position.set(110, -0.02, 0);
   grid.material.transparent = true;
-  grid.material.opacity = 0.35;
+  grid.material.opacity = 0.30;
   scene.add(grid);
 
-  // Coordinate Axes (Ice-Blue 3D tubes + ticks)
+  // Axes Group (rebuilt dynamically for normal ~110 m vs Moon ~230 m scale)
   const axesGroup = new THREE.Group();
   scene.add(axesGroup);
   const axisBlueMat = new THREE.MeshBasicMaterial({ color: '#60b8ff' });
@@ -184,58 +285,79 @@ export function createLabScene3D(canvasEl, onSelectPin) {
     return m;
   };
 
-  addSeg(axesGroup, new THREE.Vector3(-4, 0, 0), new THREE.Vector3(105, 0, 0), 0.11, axisBlueMat);
-  addSeg(axesGroup, new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 42, 0), 0.11, axisBlueMat);
-  const xCone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.0, 12), axisBlueMat);
-  xCone.position.set(105.5, 0, 0);
-  xCone.rotation.z = -Math.PI * 0.5;
-  axesGroup.add(xCone);
-  const yCone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.0, 12), axisBlueMat);
-  yCone.position.set(0, 42.5, 0);
-  axesGroup.add(yCone);
+  let builtMoonScale = null;
+  function buildAxes(isMoonScale) {
+    if (builtMoonScale === isMoonScale) return;
+    builtMoonScale = isMoonScale;
+    while (axesGroup.children.length > 0) {
+      const ch = axesGroup.children[0];
+      axesGroup.remove(ch);
+      if (ch.geometry) ch.geometry.dispose();
+    }
 
-  for (let x = 10; x <= 100; x += 10) {
-    addSeg(axesGroup, new THREE.Vector3(x, -0.35, 0), new THREE.Vector3(x, 0.35, 0), 0.06, axisTickMat);
-    const lbl = makeSpriteLabel(`${x}m`, '#8ac2ff');
-    lbl.position.set(x, -1.35, 0);
-    axesGroup.add(lbl);
-  }
-  for (let y = 5; y <= 40; y += 5) {
-    addSeg(axesGroup, new THREE.Vector3(-0.35, y, 0), new THREE.Vector3(0.35, y, 0), 0.06, axisTickMat);
-    const lbl = makeSpriteLabel(`${y}m`, '#8ac2ff');
-    lbl.position.set(-2.1, y, 0);
-    axesGroup.add(lbl);
+    const maxX = isMoonScale ? 235 : 105;
+    const maxY = isMoonScale ? 72 : 42;
+    const stepX = isMoonScale ? 25 : 10;
+    const stepY = isMoonScale ? 15 : 5;
+    const rMain = isMoonScale ? 0.20 : 0.11;
+    const lblW = isMoonScale ? 9.5 : 5.2;
+
+    addSeg(axesGroup, new THREE.Vector3(-4, 0, 0), new THREE.Vector3(maxX, 0, 0), rMain, axisBlueMat);
+    addSeg(axesGroup, new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, maxY, 0), rMain, axisBlueMat);
+
+    const xCone = new THREE.Mesh(new THREE.ConeGeometry(rMain * 3.2, rMain * 9.0, 12), axisBlueMat);
+    xCone.position.set(maxX + rMain * 4.5, 0, 0);
+    xCone.rotation.z = -Math.PI * 0.5;
+    axesGroup.add(xCone);
+    const xTitle = makeSpriteLabel('x / m', '#93c5fd', lblW * 1.15, 32);
+    xTitle.position.set(maxX + lblW * 0.6, 1.4, 0);
+    axesGroup.add(xTitle);
+
+    const yCone = new THREE.Mesh(new THREE.ConeGeometry(rMain * 3.2, rMain * 9.0, 12), axisBlueMat);
+    yCone.position.set(0, maxY + rMain * 4.5, 0);
+    axesGroup.add(yCone);
+    const yTitle = makeSpriteLabel('y / m', '#93c5fd', lblW * 1.15, 32);
+    yTitle.position.set(0, maxY + lblW * 0.42, 0);
+    axesGroup.add(yTitle);
+
+    for (let x = stepX; x <= maxX - 5; x += stepX) {
+      addSeg(axesGroup, new THREE.Vector3(x, -0.45, 0), new THREE.Vector3(x, 0.45, 0), rMain * 0.55, axisTickMat);
+      const lbl = makeSpriteLabel(`${x}`, '#8ac2ff', lblW * 0.78, 26);
+      lbl.position.set(x, isMoonScale ? -2.4 : -1.35, 0);
+      axesGroup.add(lbl);
+    }
+    for (let y = stepY; y <= maxY - 5; y += stepY) {
+      addSeg(axesGroup, new THREE.Vector3(-0.45, y, 0), new THREE.Vector3(0.45, y, 0), rMain * 0.55, axisTickMat);
+      const lbl = makeSpriteLabel(`${y}`, '#8ac2ff', lblW * 0.78, 26);
+      lbl.position.set(isMoonScale ? -4.2 : -2.1, y, 0);
+      axesGroup.add(lbl);
+    }
   }
 
-  // Dynamic Scene Objects
+  // Layers
   const mathsGroup = new THREE.Group();
   const physicsGroup = new THREE.Group();
   scene.add(mathsGroup);
   scene.add(physicsGroup);
 
-  // Main Trajectory Glow Tube (core + soft outer halo)
-  const MAX_SEG = 100;
+  const MAX_SEG = 120;
   const trajCoreMat = new THREE.MeshBasicMaterial({ color: '#ffd978' });
   const trajHaloMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
   let trajCoreMesh = null;
   let trajHaloMesh = null;
   let ghostTrailMesh = null;
 
-  // Companion trajectories (30/60 deg or Moon curve or vertical free-fall sphere)
   const compGroup = new THREE.Group();
   scene.add(compGroup);
 
-  // Projectile Glowing Sphere + Halo + Launcher Platform
-  const ballMat = new THREE.MeshBasicMaterial({ color: '#fff4cf' });
-  const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 24), ballMat);
+  const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.65, 24, 24), new THREE.MeshBasicMaterial({ color: '#fff4cf' }));
   scene.add(ballMesh);
   const ballHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: goldBokeh, color: '#fbbf24', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  ballHalo.scale.set(3.6, 3.6, 1);
+  ballHalo.scale.set(3.8, 3.8, 1);
   scene.add(ballHalo);
 
-  // Cliff Pedestal when h0 > 0
   const cliffMesh = new THREE.Mesh(
     new THREE.BoxGeometry(3.2, 1, 3.2),
     new THREE.MeshBasicMaterial({ color: '#1e3a5f', transparent: true, opacity: 0.55 })
@@ -247,11 +369,8 @@ export function createLabScene3D(canvasEl, onSelectPin) {
   );
   scene.add(cliffWire);
 
-  // Maths Features: Vertex Diamond, Symmetry Dashed Line, Tangent Slope Bar
-  const vertexMarker = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.58, 0),
-    new THREE.MeshBasicMaterial({ color: '#38bdf8' })
-  );
+  // Maths overlays
+  const vertexMarker = new THREE.Mesh(new THREE.OctahedronGeometry(0.60, 0), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
   mathsGroup.add(vertexMarker);
   const symLineMat = new THREE.LineDashedMaterial({ color: '#38bdf8', dashSize: 0.7, gapSize: 0.45, transparent: true, opacity: 0.72 });
   const symGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 20, 0)]);
@@ -262,14 +381,14 @@ export function createLabScene3D(canvasEl, onSelectPin) {
   const tangentLine = new THREE.Line(tangentGeo, new THREE.LineBasicMaterial({ color: '#facc15' }));
   mathsGroup.add(tangentLine);
 
-  // Physics Features: Arrow Helpers (vx cyan, vy orange, net v gold, gravity red)
+  // Physics vector arrows
   const arrowVx = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 4, 0x38bdf8, 0.85, 0.48);
   const arrowVy = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 4, 0xf97316, 0.85, 0.48);
   const arrowVnet = new THREE.ArrowHelper(new THREE.Vector3(1, 1, 0), new THREE.Vector3(), 5, 0xfbbf24, 0.95, 0.55);
   const arrowG = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(), 3.2, 0xf43f5e, 0.8, 0.45);
   physicsGroup.add(arrowVx, arrowVy, arrowVnet, arrowG);
 
-  // Obstacle Wall for wallDelta preset
+  // Wall + Landing Target
   const wallGroup = new THREE.Group();
   scene.add(wallGroup);
   const wallBox = new THREE.Mesh(
@@ -283,20 +402,19 @@ export function createLabScene3D(canvasEl, onSelectPin) {
   );
   wallGroup.add(wallEdges);
   const wallTargetRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.95, 0.09, 10, 32),
+    new THREE.TorusGeometry(0.95, 0.10, 10, 32),
     new THREE.MeshBasicMaterial({ color: '#34d399' })
   );
   wallGroup.add(wallTargetRing);
 
-  // Landing Target Ring
   const landingRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.15, 0.11, 10, 32),
+    new THREE.TorusGeometry(1.15, 0.12, 10, 32),
     new THREE.MeshBasicMaterial({ color: '#fbbf24' })
   );
   landingRing.rotation.x = Math.PI * 0.5;
   scene.add(landingRing);
 
-  // Pointer/Touch Orbit Interaction
+  // Pointer Orbit
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -318,14 +436,13 @@ export function createLabScene3D(canvasEl, onSelectPin) {
   window.addEventListener('pointerup', () => { dragging = false; });
   canvasEl.addEventListener('wheel', (e) => {
     e.preventDefault();
-    camState.dist = clamp(camState.dist + e.deltaY * 0.035, 16, 120);
+    camState.dist = clamp(camState.dist + e.deltaY * 0.045, 14, 340);
   }, { passive: false });
 
   let lastCurveKey = '';
-  let lastWallState = '';
 
-  function rebuildCurves(state, metrics) {
-    const curveKey = `${state.u.toFixed(2)}_${state.theta.toFixed(1)}_${state.h0.toFixed(1)}_${state.g.toFixed(2)}_${state.compareAngles}_${state.compareMoon}_${state.wall}_${state.wallX}_${state.wallH}`;
+  function rebuildCurves(state, m) {
+    const curveKey = `${state.u.toFixed(2)}_${state.theta.toFixed(1)}_${state.h0.toFixed(1)}_${state.compareAngles}_${state.compareMoon}_${state.dropSphere}_${state.wall}_${state.wallX}_${state.wallH}`;
     if (curveKey === lastCurveKey) return;
     lastCurveKey = curveKey;
 
@@ -339,73 +456,82 @@ export function createLabScene3D(canvasEl, onSelectPin) {
       if (ch.geometry) ch.geometry.dispose();
     }
 
-    const fullPts = [];
-    for (let i = 0; i <= MAX_SEG; i++) {
-      const tt = lerp(0, Math.max(0.05, metrics.tStop), i / MAX_SEG);
-      const px = metrics.vx0 * tt;
-      const py = Math.max(0, metrics.h0 + metrics.vy0 * tt - 0.5 * metrics.g * tt * tt);
-      fullPts.push(new THREE.Vector3(px, py, 0));
-    }
-    const curve = new THREE.CatmullRomCurve3(fullPts);
-    const ghostGeo = new THREE.TubeGeometry(curve, MAX_SEG, 0.08, 6, false);
+    // Exact Analytical Curve (zero Catmull-Rom interpolation drift!)
+    const tubeR = state.compareMoon ? 0.24 : 0.16;
+    const exactCurve = m.isVertical
+      ? new THREE.LineCurve3(new THREE.Vector3(0, m.h0, 0), new THREE.Vector3(0, Math.max(m.h0 + 0.2, m.k), 0))
+      : new ExactProjectileCurve(m.vx0, m.vy0, m.h0, EARTH_G, m.tStop, 0);
+
     ghostTrailMesh = new THREE.Mesh(
-      ghostGeo,
+      new THREE.TubeGeometry(exactCurve, MAX_SEG, tubeR * 0.52, 6, false),
       new THREE.MeshBasicMaterial({ color: '#60a5fa', transparent: true, opacity: 0.25 })
     );
     scene.add(ghostTrailMesh);
 
-    const coreGeo = new THREE.TubeGeometry(curve, MAX_SEG, 0.16, 8, false);
-    trajCoreMesh = new THREE.Mesh(coreGeo, trajCoreMat);
+    trajCoreMesh = new THREE.Mesh(new THREE.TubeGeometry(exactCurve, MAX_SEG, tubeR, 8, false), trajCoreMat);
     scene.add(trajCoreMesh);
 
-    const haloGeo = new THREE.TubeGeometry(curve, MAX_SEG, 0.42, 8, false);
-    trajHaloMesh = new THREE.Mesh(haloGeo, trajHaloMat);
+    trajHaloMesh = new THREE.Mesh(new THREE.TubeGeometry(exactCurve, MAX_SEG, tubeR * 2.5, 8, false), trajHaloMat);
     scene.add(trajHaloMesh);
 
-    // Companion Curves: 30° & 60° (in range45)
-    if (state.compareAngles) {
+    // 30° & 60° Exact Analytical Curves + Landing Rings
+    if (state.compareAngles && !m.isVertical) {
       [
         { deg: 30, col: '#38bdf8' },
         { deg: 60, col: '#34d399' },
       ].forEach((alt) => {
-        const altM = computeMetrics({ ...state, theta: alt.deg, wall: false, t: 0 });
-        const pts = [];
-        for (let i = 0; i <= 70; i++) {
-          const tt = lerp(0, altM.tFlight, i / 70);
-          pts.push(new THREE.Vector3(altM.vx0 * tt, Math.max(0, altM.h0 + altM.vy0 * tt - 0.5 * altM.g * tt * tt), 0));
-        }
-        const m = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 70, 0.12, 8, false),
-          new THREE.MeshBasicMaterial({ color: alt.col, transparent: true, opacity: 0.78 })
+        const altM = computeMetrics({ ...state, theta: alt.deg, wall: false, compareMoon: false, t: 0 });
+        const altCurve = new ExactProjectileCurve(altM.vx0, altM.vy0, altM.h0, EARTH_G, altM.tFlight, 0);
+        const mesh = new THREE.Mesh(
+          new THREE.TubeGeometry(altCurve, 84, tubeR * 0.78, 8, false),
+          new THREE.MeshBasicMaterial({ color: alt.col, transparent: true, opacity: 0.80 })
         );
-        compGroup.add(m);
-        const lbl = makeSpriteLabel(`${alt.deg}°`, alt.col);
-        lbl.position.set(altM.h, altM.k + 1.4, 0.2);
+        compGroup.add(mesh);
+
+        const lbl = makeSpriteLabel(`${alt.deg}° (R=${altM.range.toFixed(1)}m)`, alt.col, 6.2, 24);
+        lbl.position.set(altM.h, altM.k + 1.8, 0.25);
         compGroup.add(lbl);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(alt.deg === 30 ? 1.45 : 0.85, 0.11, 10, 28),
+          new THREE.MeshBasicMaterial({ color: alt.col })
+        );
+        ring.rotation.x = Math.PI * 0.5;
+        ring.position.set(altM.range, 0.05, 0);
+        compGroup.add(ring);
       });
     }
 
-    // Companion Moon Trajectory (compareMoon)
+    // Moon g = 1.62 Exact Analytical Trajectory (~200 m full arc!)
     if (state.compareMoon) {
-      const moonM = computeMetrics({ ...state, g: 1.62, wall: false, t: 0 });
-      const pts = [];
-      for (let i = 0; i <= 80; i++) {
-        const tt = lerp(0, moonM.tFlight, i / 80);
-        pts.push(new THREE.Vector3(moonM.vx0 * tt, Math.max(0, moonM.h0 + moonM.vy0 * tt - 0.5 * 1.62 * tt * tt), -0.4));
-      }
-      const m = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.14, 8, false),
-        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.85 })
+      const moonCurve = m.isVertical
+        ? new THREE.LineCurve3(new THREE.Vector3(0, m.h0, -0.4), new THREE.Vector3(0, Math.max(m.h0 + 0.2, m.moonK), -0.4))
+        : new ExactProjectileCurve(m.vx0, m.vy0, m.h0, MOON_G, m.moonTFlight, -0.4);
+      const mesh = new THREE.Mesh(
+        new THREE.TubeGeometry(moonCurve, 120, tubeR * 0.92, 8, false),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.88 })
       );
-      compGroup.add(m);
-      const lbl = makeSpriteLabel(`Moon g=1.62`, '#7dd3fc');
-      lbl.position.set(Math.min(92, moonM.h), Math.min(39, moonM.k + 1.5), -0.3);
+      compGroup.add(mesh);
+
+      const peakX = m.isVertical ? 4.5 : m.moonRange * 0.5;
+      const lbl = makeSpriteLabel(`月球 g=1.62 (R=${m.moonRange.toFixed(0)}m)`, '#7dd3fc', 14.0, 28);
+      lbl.position.set(peakX, m.moonK + 4.8, -0.3);
       compGroup.add(lbl);
+
+      if (!m.isVertical) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(2.2, 0.22, 10, 32),
+          new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+        );
+        ring.rotation.x = Math.PI * 0.5;
+        ring.position.set(m.moonRange, 0.06, -0.4);
+        compGroup.add(ring);
+      }
     }
 
-    // Companion Vertical Free-Fall Sphere Marker (dropSphere)
+    // Companion Vertical Free-Fall Sphere
     if (state.dropSphere) {
-      const dropBall = new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 18), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+      const dropBall = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 18), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
       dropBall.name = 'dropBall';
       compGroup.add(dropBall);
       addSeg(compGroup, new THREE.Vector3(0, 0, -0.1), new THREE.Vector3(0, state.h0, -0.1), 0.08, axisTickMat);
@@ -421,8 +547,8 @@ export function createLabScene3D(canvasEl, onSelectPin) {
   function setCameraView(v) {
     camState.view = v;
     if (v === '2d') { camState.yaw = 0; camState.pitch = 0.02; }
-    else if (v === '3d') { camState.yaw = -0.34; camState.pitch = 0.22; }
-    else if (v === 'top') { camState.yaw = 0; camState.pitch = 1.28; }
+    else if (v === '3d') { camState.yaw = -0.32; camState.pitch = 0.21; }
+    else if (v === 'landing') { camState.yaw = -0.52; camState.pitch = 0.28; }
   }
 
   function setCustomOrbit(yaw, pitch) {
@@ -432,30 +558,40 @@ export function createLabScene3D(canvasEl, onSelectPin) {
   }
 
   function render(state, pinsList, instantCam = false) {
+    buildAxes(Boolean(state.compareMoon));
     const m = computeMetrics(state);
     rebuildCurves(state, m);
 
-    // Draw progress along trajectory up to current time
     const frac = clamp01(m.cur.t / Math.max(0.05, m.tStop));
     if (trajCoreMesh && trajHaloMesh) {
-      const idxTotalCore = trajCoreMesh.geometry.index ? trajCoreMesh.geometry.index.count : trajCoreMesh.geometry.attributes.position.count;
-      const idxTotalHalo = trajHaloMesh.geometry.index ? trajHaloMesh.geometry.index.count : trajHaloMesh.geometry.attributes.position.count;
-      trajCoreMesh.geometry.setDrawRange(0, Math.floor(idxTotalCore * frac));
-      trajHaloMesh.geometry.setDrawRange(0, Math.floor(idxTotalHalo * frac));
+      if (m.isVertical) {
+        const maxH = Math.max(0.1, m.k - m.h0);
+        const hFrac = clamp01((m.cur.y - m.h0) / maxH);
+        const idxTotalCore = trajCoreMesh.geometry.index ? trajCoreMesh.geometry.index.count : trajCoreMesh.geometry.attributes.position.count;
+        const idxTotalHalo = trajHaloMesh.geometry.index ? trajHaloMesh.geometry.index.count : trajHaloMesh.geometry.attributes.position.count;
+        const drawFrac = Math.max(0.02, Math.max(hFrac, frac > 0.5 ? hFrac : hFrac));
+        trajCoreMesh.geometry.setDrawRange(0, Math.floor(idxTotalCore * (frac > 0.01 ? Math.max(drawFrac, 0.02) : 0)));
+        trajHaloMesh.geometry.setDrawRange(0, Math.floor(idxTotalHalo * (frac > 0.01 ? Math.max(drawFrac, 0.02) : 0)));
+      } else {
+        const idxTotalCore = trajCoreMesh.geometry.index ? trajCoreMesh.geometry.index.count : trajCoreMesh.geometry.attributes.position.count;
+        const idxTotalHalo = trajHaloMesh.geometry.index ? trajHaloMesh.geometry.index.count : trajHaloMesh.geometry.attributes.position.count;
+        trajCoreMesh.geometry.setDrawRange(0, Math.floor(idxTotalCore * frac));
+        trajHaloMesh.geometry.setDrawRange(0, Math.floor(idxTotalHalo * frac));
+      }
     }
 
-    // Companion Balls update (30°/60°, Moon, Free-Fall)
     compGroup.children.forEach((ch) => {
       if (ch.name === 'dropBall') {
-        ch.position.set(0, Math.max(0, state.h0 - 0.5 * state.g * m.cur.t * m.cur.t), -0.1);
+        ch.position.set(0, Math.max(0, state.h0 - 0.5 * EARTH_G * m.cur.t * m.cur.t), -0.1);
       }
     });
 
-    // Update projectile ball
     ballMesh.position.set(m.cur.x, m.cur.y, 0);
     ballHalo.position.set(m.cur.x, m.cur.y, 0);
+    const ballSc = state.compareMoon ? 1.85 : 1.0;
+    ballMesh.scale.setScalar(ballSc);
+    ballHalo.scale.set(3.8 * ballSc, 3.8 * ballSc, 1);
 
-    // Update cliff pedestal
     cliffMesh.visible = state.h0 > 0.2;
     cliffWire.visible = cliffMesh.visible;
     if (cliffMesh.visible) {
@@ -465,37 +601,46 @@ export function createLabScene3D(canvasEl, onSelectPin) {
       cliffWire.position.set(-1.1, state.h0 * 0.5, 0);
     }
 
-    // Maths Layer visibility & transforms
     const showMaths = state.lens === 'maths' || state.lens === 'fusion';
     const showPhys = state.lens === 'physics' || state.lens === 'fusion';
     mathsGroup.visible = showMaths;
     physicsGroup.visible = showPhys;
 
     if (showMaths) {
-      const vxClamped = clamp(m.h, 0, 95);
-      const vyClamped = clamp(m.k, 0.2, 42);
+      const vxClamped = clamp(m.h, 0, 220);
+      const vyClamped = clamp(m.k, 0.2, 65);
       vertexMarker.position.set(vxClamped, vyClamped, 0.05);
       symGeo.setFromPoints([new THREE.Vector3(vxClamped, 0, -0.05), new THREE.Vector3(vxClamped, vyClamped + 2.5, -0.05)]);
       symLine.computeLineDistances();
 
-      const slope = 2 * m.a * m.cur.x + m.b;
-      const tanLen = 3.2;
-      const norm = Math.hypot(1, slope);
-      const tx = (1 / norm) * tanLen;
-      const ty = (slope / norm) * tanLen;
-      tangentGeo.setFromPoints([
-        new THREE.Vector3(m.cur.x - tx, m.cur.y - ty, 0.1),
-        new THREE.Vector3(m.cur.x + tx, m.cur.y + ty, 0.1),
-      ]);
+      if (m.isVertical) {
+        tangentGeo.setFromPoints([
+          new THREE.Vector3(0, Math.max(0, m.cur.y - 2.5), 0.1),
+          new THREE.Vector3(0, m.cur.y + 2.5, 0.1),
+        ]);
+      } else {
+        const slope = 2 * m.a * m.cur.x + m.b;
+        const tanLen = 3.2;
+        const norm = Math.hypot(1, slope);
+        const tx = (1 / norm) * tanLen;
+        const ty = (slope / norm) * tanLen;
+        tangentGeo.setFromPoints([
+          new THREE.Vector3(m.cur.x - tx, m.cur.y - ty, 0.1),
+          new THREE.Vector3(m.cur.x + tx, m.cur.y + ty, 0.1),
+        ]);
+      }
     }
 
     if (showPhys) {
-      const vScale = 0.22;
+      const vScale = state.compareMoon ? 0.34 : 0.22;
       const origin = new THREE.Vector3(m.cur.x, m.cur.y, 0.12);
 
-      arrowVx.position.copy(origin);
-      arrowVx.setDirection(new THREE.Vector3(1, 0, 0));
-      arrowVx.setLength(Math.max(0.8, m.cur.vx * vScale), 0.7, 0.4);
+      arrowVx.visible = m.cur.vx > 0.2;
+      if (arrowVx.visible) {
+        arrowVx.position.copy(origin);
+        arrowVx.setDirection(new THREE.Vector3(1, 0, 0));
+        arrowVx.setLength(Math.max(0.8, m.cur.vx * vScale), 0.7, 0.4);
+      }
 
       const vyAbs = Math.abs(m.cur.vy);
       arrowVy.visible = vyAbs > 0.35;
@@ -505,50 +650,62 @@ export function createLabScene3D(canvasEl, onSelectPin) {
         arrowVy.setLength(Math.max(0.8, vyAbs * vScale), 0.7, 0.4);
       }
 
-      arrowVnet.position.copy(origin);
-      const netDir = new THREE.Vector3(m.cur.vx, m.cur.vy, 0).normalize();
-      arrowVnet.setDirection(netDir);
-      arrowVnet.setLength(Math.max(1.0, m.cur.speed * vScale), 0.8, 0.45);
+      arrowVnet.visible = m.cur.speed > 0.35;
+      if (arrowVnet.visible) {
+        arrowVnet.position.copy(origin);
+        arrowVnet.setDirection(new THREE.Vector3(m.cur.vx, m.cur.vy, 0).normalize());
+        arrowVnet.setLength(Math.max(1.0, m.cur.speed * vScale), 0.8, 0.45);
+      }
 
       arrowG.position.copy(origin);
-      arrowG.setLength(clamp(state.g * 0.32, 1.5, 4.5), 0.65, 0.38);
+      arrowG.setLength(state.compareMoon ? 4.8 : 3.2, 0.65, 0.38);
     }
 
-    // Wall visibility & collision tint
-    wallGroup.visible = state.wall;
+    // Wall visibility & 4-state tint
+    wallGroup.visible = Boolean(state.wall);
     if (state.wall) {
       wallBox.scale.set(1, state.wallH, 1);
       wallBox.position.set(state.wallX, state.wallH * 0.5, 0);
       wallEdges.scale.set(1, state.wallH, 1);
       wallEdges.position.set(state.wallX, state.wallH * 0.5, 0);
-      const wKey = String(m.clearedWall);
-      if (wKey !== lastWallState) {
-        lastWallState = wKey;
-        const col = m.clearedWall ? '#34d399' : '#fb7185';
-        wallBox.material.color.set(col);
-        wallEdges.material.color.set(col);
-        wallTargetRing.material.color.set(col);
-      }
-      wallTargetRing.position.set(state.wallX, Math.max(0.8, m.yAtWall), 0.05);
-      wallTargetRing.visible = m.yAtWall > 0;
+
+      const wallColor = m.wallStatus === 'grazing' ? '#fbbf24' : m.clearedWall ? '#34d399' : '#fb7185';
+      wallBox.material.color.set(wallColor);
+      wallEdges.material.color.set(wallColor);
+      wallTargetRing.material.color.set(wallColor);
+      wallTargetRing.visible = m.yAtWall !== null && m.yAtWall > 0;
+      if (wallTargetRing.visible) wallTargetRing.position.set(state.wallX, m.yAtWall, 0.05);
     }
 
-    landingRing.position.set(clamp(m.range, 1, 102), 0.04, 0);
-    landingRing.visible = !state.wall || m.clearedWall;
+    landingRing.visible = !m.hitWallAtWall && !m.isVertical;
+    landingRing.position.set(clamp(m.range, 1, 230), 0.04, 0);
 
-    // Auto framing camera unless user orbited manually
-    const spanX = clamp(Math.max(m.range, state.wall ? state.wallX + 8 : 34), 24, 96);
-    const spanY = clamp(Math.max(m.k, state.wall ? state.wallH + 6 : 16), 12, 42);
-    const asp = Math.max(0.5, camera.aspect);
+    // Dynamic Camera Framing (supports 200 m Moon arc + Landing Focus + Follow)
+    const maxSpanX = Math.max(
+      m.isVertical ? 14 : m.range,
+      state.wall ? state.wallX + 8 : 30,
+      state.compareMoon ? m.moonRange + 8 : 0,
+      26
+    );
+    const maxSpanY = Math.max(
+      m.k,
+      state.wall ? state.wallH + 6 : 14,
+      state.compareMoon ? m.moonK + 8 : 0,
+      14
+    );
+    const asp = Math.max(0.45, camera.aspect);
 
     if (camState.view === 'follow') {
       camState.target.set(m.cur.x + 2.5, Math.max(5.5, m.cur.y), 0);
       camState.dist = 24;
+    } else if (camState.view === 'landing') {
+      camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
+      camState.dist = 28;
     } else if (camState.view !== 'custom') {
-      camState.target.set(spanX * 0.47, spanY * 0.56, 0);
-      const fitW = spanX * 1.18 / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
-      const fitH = spanY * 1.50 / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
-      camState.dist = clamp(Math.max(fitW, fitH, 26), 24, 120);
+      camState.target.set(maxSpanX * 0.48, maxSpanY * 0.56, 0);
+      const fitW = (maxSpanX * 1.18) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+      const fitH = (maxSpanY * 1.52) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
+      camState.dist = clamp(Math.max(fitW, fitH, 26), 24, 340);
     }
 
     const tgtPos = new THREE.Vector3(
@@ -564,13 +721,16 @@ export function createLabScene3D(canvasEl, onSelectPin) {
 
     renderer.render(scene, camera);
 
-    // Project 3D Pins into Canvas CSS pixels
     const rectW = canvasEl.clientWidth || renderer.domElement.width;
     const rectH = canvasEl.clientHeight || renderer.domElement.height;
     const pinsProjected = pinsList.map((p) => {
+      const contextHidden =
+        (p.id === 'delta' && (!state.wall || m.isVertical)) ||
+        ((p.id === 'range' || p.id === 'symmetry' || p.id === 'tangent') && m.isVertical);
+      if (contextHidden) return { id: p.id, x: 0, y: 0, visible: false };
       const [px, py, pz] = p.getPos(m);
       const vec = new THREE.Vector3(px, py, pz).project(camera);
-      const visible = vec.z < 1 && vec.x > -0.92 && vec.x < 0.92 && vec.y > -0.88 && vec.y < 0.88;
+      const visible = vec.z < 1 && vec.x > -0.90 && vec.x < 0.90 && vec.y > -0.84 && vec.y < 0.84;
       return {
         id: p.id,
         x: (vec.x * 0.5 + 0.5) * rectW,

@@ -1,9 +1,10 @@
-import { I18N, PRESETS, EXAM_PINS, MC_QUESTIONS } from './labData.js';
+import { EARTH_G, I18N, PRESETS, EXAM_PINS, MC_QUESTIONS } from './labData.js';
 import { createLabScene3D, computeMetrics } from './labScene3d.js';
 
 const stageWrap = document.getElementById('stage-wrap');
 const canvas = document.getElementById('gl-canvas');
 const pinsLayer = document.getElementById('pins-layer');
+const hudGrid = document.getElementById('hud-grid');
 
 const state = {
   lang: 'zh',
@@ -13,7 +14,6 @@ const state = {
   u: 22,
   theta: 45,
   h0: 0,
-  g: 9.81,
   wall: false,
   wallX: 24,
   wallH: 9.5,
@@ -24,53 +24,57 @@ const state = {
   playing: true,
   slowMo: false,
   showPins: true,
+  mobHudTab: 'maths',
   activePinId: null,
   quizOpen: false,
   quizIdx: 0,
   quizPicked: null,
 };
 
-const scene3d = createLabScene3D(canvas, (pinId) => openPin(pinId));
+const scene3d = createLabScene3D(canvas);
 let pinEls = {};
 
 function syncResize() {
   const rect = stageWrap.getBoundingClientRect();
-  scene3d.resize(Math.max(300, Math.floor(rect.width)), Math.max(240, Math.floor(rect.height)));
+  scene3d.resize(Math.max(260, Math.floor(rect.width)), Math.max(220, Math.floor(rect.height)));
 }
 window.addEventListener('resize', syncResize);
 syncResize();
 
 function buildStaticControls() {
-  const t = I18N[state.lang];
-  document.getElementById('lbl-brand').textContent = t.brand;
-  document.getElementById('btn-lens-maths').textContent = t.lensMaths;
-  document.getElementById('btn-lens-physics').textContent = t.lensPhysics;
-  document.getElementById('btn-lens-fusion').textContent = t.lensFusion;
-  document.getElementById('btn-lang').textContent = t.langBtn;
-  document.getElementById('btn-quiz').textContent = t.quizBtn;
-  document.getElementById('btn-pins').textContent = t.pinsToggle;
-  document.getElementById('lbl-hud-maths').textContent = t.hudMaths;
-  document.getElementById('lbl-hud-physics').textContent = t.hudPhysics;
-  document.getElementById('lbl-ke').textContent = t.keLbl;
-  document.getElementById('lbl-pe').textContent = t.peLbl;
-  document.getElementById('lbl-u').textContent = t.sliders.u;
-  document.getElementById('lbl-theta').textContent = t.sliders.theta;
-  document.getElementById('lbl-h0').textContent = t.sliders.h0;
-  document.getElementById('lbl-g').textContent = t.sliders.g;
+  const txt = I18N[state.lang];
+  document.getElementById('lbl-brand').textContent = txt.brand;
+  document.getElementById('btn-lens-maths').textContent = txt.lensMaths;
+  document.getElementById('btn-lens-physics').textContent = txt.lensPhysics;
+  document.getElementById('btn-lens-fusion').textContent = txt.lensFusion;
+  document.getElementById('btn-lang').textContent = txt.langBtn;
+  document.getElementById('btn-quiz').textContent = txt.quizBtn;
+  document.getElementById('btn-pins').textContent = txt.pinsToggle;
+  document.getElementById('lbl-assumptions').textContent = txt.assumptions;
+  document.getElementById('lbl-hud-maths').textContent = txt.hudMaths;
+  document.getElementById('lbl-hud-physics').textContent = txt.hudPhysics;
+  document.getElementById('lbl-energy-title').textContent = txt.energyTitle;
+  document.getElementById('lbl-ke').textContent = txt.keLbl;
+  document.getElementById('lbl-pe').textContent = txt.peLbl;
+  document.getElementById('lbl-u').textContent = txt.sliders.u;
+  document.getElementById('lbl-theta').textContent = txt.sliders.theta;
+  document.getElementById('lbl-h0').textContent = txt.sliders.h0;
+  document.getElementById('lbl-wallX').textContent = txt.sliders.wallX;
+  document.getElementById('lbl-wallH').textContent = txt.sliders.wallH;
 
   const pStrip = document.getElementById('preset-strip');
   pStrip.innerHTML = '';
-  Object.entries(PRESETS).forEach(([key]) => {
+  Object.keys(PRESETS).forEach((key) => {
     const b = document.createElement('button');
     b.className = `preset-btn ${state.preset === key ? 'active' : ''}`;
-    b.textContent = t.presets[key];
+    b.textContent = txt.presets[key];
     b.onclick = () => applyPreset(key);
     pStrip.appendChild(b);
   });
 
   const cStrip = document.getElementById('cam-strip');
   cStrip.innerHTML = '';
-  Object.entries(t.views).forEach(([vk, label]) => {
+  Object.entries(txt.views).forEach(([vk, label]) => {
     const b = document.createElement('button');
     b.className = `cam-btn ${state.view === vk ? 'active' : ''}`;
     b.textContent = label;
@@ -78,8 +82,25 @@ function buildStaticControls() {
       state.view = vk;
       scene3d.setCameraView(vk);
       buildStaticControls();
+      stepFrame(true);
     };
     cStrip.appendChild(b);
+  });
+
+  // Independent Toggles (30/60 compare, Wall, Moon, Free-fall)
+  const tStrip = document.getElementById('toggle-strip');
+  tStrip.innerHTML = '';
+  ['compareAngles', 'wall', 'compareMoon', 'dropSphere'].forEach((tk) => {
+    const b = document.createElement('button');
+    b.className = `toggle-btn ${state[tk] ? 'active' : ''}`;
+    b.textContent = txt.toggles[tk];
+    b.onclick = () => {
+      state[tk] = !state[tk];
+      syncSlidersDOM();
+      buildStaticControls();
+      stepFrame(true);
+    };
+    tStrip.appendChild(b);
   });
 
   pinsLayer.innerHTML = '';
@@ -94,9 +115,9 @@ function buildStaticControls() {
     pinEls[p.id] = el;
   });
 
-  document.getElementById('btn-play').textContent = state.playing ? t.controls.pause : t.controls.play;
-  document.getElementById('btn-slow').textContent = state.slowMo ? t.controls.slow : t.controls.normal;
-  document.getElementById('btn-reset').textContent = t.controls.reset;
+  document.getElementById('btn-play').textContent = state.playing ? txt.controls.pause : txt.controls.play;
+  document.getElementById('btn-slow').textContent = state.slowMo ? txt.controls.slow : txt.controls.normal;
+  document.getElementById('btn-reset').textContent = txt.controls.reset;
 
   if (state.activePinId) openPin(state.activePinId);
   if (state.quizOpen) renderQuiz();
@@ -109,7 +130,6 @@ function applyPreset(key, overrideTime = null) {
   state.u = p.u;
   state.theta = p.theta;
   state.h0 = p.h0;
-  state.g = p.g;
   state.wall = p.wall;
   state.wallX = p.wallX;
   state.wallH = p.wallH;
@@ -125,7 +145,7 @@ function applyPreset(key, overrideTime = null) {
     state.t = m.tPeak;
     state.playing = false;
   } else {
-    state.t = 0.05;
+    state.t = m.tStop * 0.12;
     state.playing = true;
   }
   syncSlidersDOM();
@@ -136,11 +156,17 @@ function syncSlidersDOM() {
   document.getElementById('sl-u').value = state.u;
   document.getElementById('sl-theta').value = state.theta;
   document.getElementById('sl-h0').value = state.h0;
-  document.getElementById('sl-g').value = state.g;
-  document.getElementById('num-u').textContent = `${state.u.toFixed(1)} m/s`;
+  document.getElementById('sl-wallX').value = state.wallX;
+  document.getElementById('sl-wallH').value = state.wallH;
+
+  document.getElementById('num-u').textContent = `${state.u.toFixed(1)} m s⁻¹`;
   document.getElementById('num-theta').textContent = `${state.theta}°`;
   document.getElementById('num-h0').textContent = `${state.h0.toFixed(1)} m`;
-  document.getElementById('num-g').textContent = `${state.g.toFixed(2)} m/s²`;
+  document.getElementById('num-wallX').textContent = `${state.wallX.toFixed(1)} m`;
+  document.getElementById('num-wallH').textContent = `${state.wallH.toFixed(1)} m`;
+
+  document.getElementById('item-wall-x').style.display = state.wall ? 'block' : 'none';
+  document.getElementById('item-wall-h').style.display = state.wall ? 'block' : 'none';
 }
 
 function openPin(pinId) {
@@ -206,58 +232,178 @@ function updateHUD(m) {
   document.getElementById('card-maths').classList.toggle('dimmed', state.lens === 'physics');
   document.getElementById('card-physics').classList.toggle('dimmed', state.lens === 'maths');
 
-  const signB = m.b >= 0 ? '+' : '−';
-  const signC = m.c >= 0 ? '+' : '−';
-  document.getElementById('val-quad-std').textContent =
-    `y = ${m.a.toFixed(4)}x² ${signB} ${Math.abs(m.b).toFixed(2)}x ${signC} ${Math.abs(m.c).toFixed(1)}`;
-  document.getElementById('val-quad-vtx').textContent =
-    `y = ${m.a.toFixed(4)}(x − ${m.h.toFixed(1)})² + ${m.k.toFixed(1)}`;
-  document.getElementById('val-vertex').textContent = `(${m.h.toFixed(1)}, ${m.k.toFixed(1)})`;
-
-  const dBadge = document.getElementById('val-delta-badge');
-  if (state.wall) {
-    dBadge.style.display = 'block';
-    const clear = m.clearedWall;
-    dBadge.className = `delta-badge ${clear ? 'ok' : 'bad'}`;
-    dBadge.textContent = clear ? `${txt.deltaClear} (y=${m.yAtWall.toFixed(1)}m)` : `${txt.deltaHit} (Δ=${m.delta.toFixed(2)})`;
+  // Maths Card
+  if (m.isVertical) {
+    document.getElementById('val-quad-std').textContent = txt.verticalMathNote;
+    document.getElementById('val-quad-vtx').textContent = txt.verticalMathSub;
+    document.getElementById('val-vertex').textContent = `(0, ${m.k.toFixed(1)})`;
   } else {
-    dBadge.style.display = 'none';
+    const signB = m.b >= 0 ? '+' : '−';
+    const signC = m.c >= 0 ? '+' : '−';
+    document.getElementById('val-quad-std').textContent =
+      `y = ${m.a.toFixed(4)}x² ${signB} ${Math.abs(m.b).toFixed(2)}x ${signC} ${Math.abs(m.c).toFixed(1)}`;
+    document.getElementById('val-quad-vtx').textContent =
+      `y = ${m.a.toFixed(4)}(x − ${m.h.toFixed(1)})² + ${m.k.toFixed(1)}`;
+    document.getElementById('val-vertex').textContent = `(${m.h.toFixed(1)}, ${m.k.toFixed(1)})`;
   }
 
-  document.getElementById('val-range-top').textContent = `R = ${m.range.toFixed(1)} m`;
-  document.getElementById('val-vx').textContent = `${m.cur.vx.toFixed(1)} m/s`;
-  document.getElementById('val-vy').textContent = `${m.cur.vy.toFixed(1)} m/s`;
+  // Rigorous 4-State Wall / Δ Badge (cleared cleanly when wall is off!)
+  const dBadge = document.getElementById('val-delta-badge');
+  if (!state.wall || m.isVertical) {
+    dBadge.style.display = 'none';
+    dBadge.textContent = '';
+  } else {
+    dBadge.style.display = 'block';
+    const yStr = `y(${state.wallX.toFixed(1)})=${m.yAtWall.toFixed(2)}m, Δ=${m.delta.toFixed(2)}`;
+    if (m.wallStatus === 'cleared') {
+      dBadge.className = 'delta-badge ok';
+      dBadge.textContent = `${txt.deltaCleared} (${yStr})`;
+    } else if (m.wallStatus === 'grazing') {
+      dBadge.className = 'delta-badge graze';
+      dBadge.textContent = `${txt.deltaGrazing} (${yStr})`;
+    } else if (m.wallStatus === 'hit_low_peak') {
+      dBadge.className = 'delta-badge bad';
+      dBadge.textContent = `${txt.deltaHitLow} (${yStr})`;
+    } else {
+      dBadge.className = 'delta-badge bad';
+      dBadge.textContent = `${txt.deltaHitWrong} (${yStr})`;
+    }
+  }
+
+  // h0 > 0 Complementary Angle Warning
+  const h0Warn = document.getElementById('warn-h0-angles');
+  const showH0Warn = state.compareAngles && state.h0 > 0.05 && !m.isVertical;
+  h0Warn.classList.toggle('show', showH0Warn);
+  h0Warn.textContent = showH0Warn ? txt.h0AngleWarn : '';
+
+  // Physics Card
+  if (m.hitWallAtWall) {
+    document.getElementById('val-range-top').textContent =
+      state.lang === 'zh'
+        ? `停牆 x=${m.stopX.toFixed(1)}m (無牆 R=${m.range.toFixed(1)}m)`
+        : `Wall x=${m.stopX.toFixed(1)}m (Free R=${m.range.toFixed(1)}m)`;
+  } else if (m.hitWall && !m.hitWallAtWall) {
+    document.getElementById('val-range-top').textContent =
+      state.lang === 'zh'
+        ? `未及牆 R=${m.range.toFixed(1)}m (<${state.wallX.toFixed(0)}m)`
+        : `Short R=${m.range.toFixed(1)}m (<${state.wallX.toFixed(0)}m)`;
+  } else {
+    document.getElementById('val-range-top').textContent = `R = ${m.range.toFixed(1)} m`;
+  }
+
+  document.getElementById('lbl-t-h').textContent = state.lang === 'zh' ? '總時間 T  |  最高點 Hmax' : 'Flight T  |  Max Height';
+  document.getElementById('val-t-h').textContent = `${m.tFlight.toFixed(2)} s  |  ${m.k.toFixed(1)} m`;
+  document.getElementById('val-vxy').textContent = `${m.cur.vx.toFixed(1)}  |  ${m.cur.vy.toFixed(1)} m s⁻¹`;
+  document.getElementById('lbl-speed-phi').textContent = state.lang === 'zh' ? '合速率 |v| · 方向 φ | a' : 'Speed |v| · Dir φ | a';
+  document.getElementById('val-speed-phi').textContent = `${m.cur.speed.toFixed(1)} m s⁻¹ (${m.cur.phiDeg.toFixed(0)}°) | −${EARTH_G}`;
+
+  // Mobile single-card visibility & labels
+  document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 數學讀數' : '📐 Maths';
+  document.getElementById('mtab-physics').textContent = state.lang === 'zh' ? '⚡ 物理讀數' : '⚡ Physics';
+  document.getElementById('mtab-hide').textContent = state.lang === 'zh' ? '收起面版' : 'Hide HUD';
+  document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
+  document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
+  document.querySelectorAll('.mob-tab').forEach((b) => b.classList.toggle('active', b.dataset.mtab === state.mobHudTab));
+
   const eTot = Math.max(1, m.cur.totalE);
   document.getElementById('bar-ke').style.width = `${Math.min(100, (m.cur.ke / eTot) * 100).toFixed(1)}%`;
   document.getElementById('bar-pe').style.width = `${Math.min(100, (m.cur.pe / eTot) * 100).toFixed(1)}%`;
   document.getElementById('val-ke').textContent = `${m.cur.ke.toFixed(0)} J`;
   document.getElementById('val-pe').textContent = `${m.cur.pe.toFixed(0)} J`;
 
+  const wImpact = document.getElementById('warn-wall-impact');
+  wImpact.classList.toggle('show', m.atWallImpact);
+  wImpact.textContent = m.atWallImpact ? txt.wallImpactNote : '';
+
   document.getElementById('sl-time').value = m.tStop > 0 ? m.cur.t / m.tStop : 0;
   document.getElementById('num-time').textContent = `t = ${m.cur.t.toFixed(2)} s`;
+}
+
+// 2D Pin De-Collision Solver (respects HUD top zone & separates overlapping pin chips!)
+function layoutPinsDeCollided(pinsProjected) {
+  const stageRect = stageWrap.getBoundingClientRect();
+  const hudRect = hudGrid.getBoundingClientRect();
+  const minY = Math.max(36, hudRect.bottom - stageRect.top + 22);
+  const maxY = Math.max(minY + 40, stageRect.height - 22);
+  const minX = 56;
+  const maxX = Math.max(minX + 40, stageRect.width - 56);
+
+  const visibleItems = [];
+  pinsProjected.forEach((pp) => {
+    const el = pinEls[pp.id];
+    if (!el) return;
+    if (!state.showPins || !pp.visible) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'flex';
+    const w = el.offsetWidth || 86;
+    const h = el.offsetHeight || 24;
+    visibleItems.push({
+      id: pp.id,
+      el,
+      x: Math.max(minX, Math.min(maxX, pp.x)),
+      y: Math.max(minY, Math.min(maxY, pp.y)),
+      hw: w * 0.5 + 5,
+      hh: h * 0.5 + 5,
+    });
+  });
+
+  // Relaxation passes to eliminate bounding-box overlaps
+  for (let pass = 0; pass < 8; pass++) {
+    for (let i = 0; i < visibleItems.length; i++) {
+      for (let j = i + 1; j < visibleItems.length; j++) {
+        const a = visibleItems[i];
+        const b = visibleItems[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const ox = a.hw + b.hw - Math.abs(dx);
+        const oy = a.hh + b.hh - Math.abs(dy);
+        if (ox > 0 && oy > 0) {
+          if (oy <= ox) {
+            const sy = dy >= 0 ? 1 : -1;
+            a.y -= sy * (oy * 0.52);
+            b.y += sy * (oy * 0.52);
+          } else {
+            const sx = dx >= 0 ? 1 : -1;
+            a.x -= sx * (ox * 0.52);
+            b.x += sx * (ox * 0.52);
+          }
+          a.x = Math.max(minX, Math.min(maxX, a.x));
+          b.x = Math.max(minX, Math.min(maxX, b.x));
+          a.y = Math.max(minY, Math.min(maxY, a.y));
+          b.y = Math.max(minY, Math.min(maxY, b.y));
+        }
+      }
+    }
+  }
+
+  visibleItems.forEach((it) => {
+    it.el.style.left = `${it.x.toFixed(1)}px`;
+    it.el.style.top = `${it.y.toFixed(1)}px`;
+  });
 }
 
 function stepFrame(instantCam = false) {
   const { metrics, pinsProjected } = scene3d.render(state, EXAM_PINS, instantCam);
   updateHUD(metrics);
   pinsLayer.style.display = state.showPins ? 'block' : 'none';
-  if (state.showPins) {
-    pinsProjected.forEach((pp) => {
-      const el = pinEls[pp.id];
-      if (!el) return;
-      el.style.display = pp.visible ? 'flex' : 'none';
-      if (pp.visible) {
-        el.style.left = `${pp.x}px`;
-        el.style.top = `${pp.y}px`;
-      }
-    });
-  }
+  layoutPinsDeCollided(pinsProjected);
 }
 
 // Event Wiring
+document.querySelectorAll('.mob-tab').forEach((b) => {
+  b.onclick = () => {
+    state.mobHudTab = b.dataset.mtab;
+    stepFrame(false);
+  };
+});
+
 ['maths', 'physics', 'fusion'].forEach((lens) => {
   document.getElementById(`btn-lens-${lens}`).onclick = () => {
     state.lens = lens;
+    if (lens === 'maths') state.mobHudTab = 'maths';
+    else if (lens === 'physics') state.mobHudTab = 'physics';
     document.querySelectorAll('.lens-btn').forEach((b) => b.classList.toggle('active', b.dataset.lens === lens));
     stepFrame(false);
   };
@@ -278,33 +424,31 @@ document.getElementById('btn-pins').onclick = () => {
 
 document.getElementById('pin-d-close').onclick = () => openPin(null);
 
-document.getElementById('btn-quiz').onclick = () => {
+const openQuizIdx = (idx) => {
   state.quizOpen = true;
+  state.quizIdx = idx;
   state.quizPicked = null;
-  const q = MC_QUESTIONS[state.quizIdx];
-  applyPreset(q.setup.preset, q.setup.timeMode);
+  const q = MC_QUESTIONS[idx];
+  applyPreset(q.setup.preset, q.setup.timeFrac);
+  if (q.setup.u !== undefined) state.u = q.setup.u;
+  if (q.setup.wallX !== undefined) state.wallX = q.setup.wallX;
+  if (q.setup.wallH !== undefined) state.wallH = q.setup.wallH;
   state.lens = q.setup.lens;
   document.querySelectorAll('.lens-btn').forEach((b) => b.classList.toggle('active', b.dataset.lens === state.lens));
+  syncSlidersDOM();
   document.getElementById('quiz-overlay').classList.add('open');
   renderQuiz();
   stepFrame(true);
 };
+
+document.getElementById('btn-quiz').onclick = () => openQuizIdx(state.quizIdx);
 document.getElementById('quiz-close').onclick = () => {
   state.quizOpen = false;
   document.getElementById('quiz-overlay').classList.remove('open');
 };
-document.getElementById('quiz-next').onclick = () => {
-  state.quizIdx = (state.quizIdx + 1) % MC_QUESTIONS.length;
-  state.quizPicked = null;
-  const q = MC_QUESTIONS[state.quizIdx];
-  applyPreset(q.setup.preset, q.setup.timeMode);
-  state.lens = q.setup.lens;
-  document.querySelectorAll('.lens-btn').forEach((b) => b.classList.toggle('active', b.dataset.lens === state.lens));
-  renderQuiz();
-  stepFrame(true);
-};
+document.getElementById('quiz-next').onclick = () => openQuizIdx((state.quizIdx + 1) % MC_QUESTIONS.length);
 
-['u', 'theta', 'h0', 'g'].forEach((k) => {
+['u', 'theta', 'h0', 'wallX', 'wallH'].forEach((k) => {
   document.getElementById(`sl-${k}`).oninput = (e) => {
     state[k] = Number(e.target.value);
     syncSlidersDOM();
@@ -333,7 +477,7 @@ document.getElementById('sl-time').oninput = (e) => {
   stepFrame(false);
 };
 
-// Deterministic API for headless verification & real clip capture
+// Deterministic Verification & Control API
 window.__labApi = {
   setState(patch) {
     if (patch.preset && patch.preset !== state.preset) {
@@ -342,7 +486,7 @@ window.__labApi = {
     Object.assign(state, patch);
     if (patch.view) scene3d.setCameraView(patch.view);
     if (patch.orbitYaw !== undefined || patch.orbitPitch !== undefined) {
-      scene3d.setCustomOrbit(patch.orbitYaw ?? -0.34, patch.orbitPitch ?? 0.22);
+      scene3d.setCustomOrbit(patch.orbitYaw ?? -0.32, patch.orbitPitch ?? 0.21);
     }
     if (patch.lens) {
       document.querySelectorAll('.lens-btn').forEach((b) => b.classList.toggle('active', b.dataset.lens === state.lens));
@@ -362,6 +506,13 @@ window.__labApi = {
     return computeMetrics(state);
   },
   getMetrics: () => computeMetrics(state),
+  getPinRects: () =>
+    Object.entries(pinEls)
+      .filter(([, el]) => el.style.display !== 'none')
+      .map(([id, el]) => {
+        const r = el.getBoundingClientRect();
+        return { id, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      }),
   renderNow: () => stepFrame(true),
 };
 
