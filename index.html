@@ -437,6 +437,61 @@
     .quiz-summary-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.8); font-size: 12px; }
     .quiz-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
 
+    /* CORE TOPICS WORKBENCH DRAWER */
+    .topics-panel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: min(445px, calc(100% - 20px));
+      max-height: calc(100% - 20px);
+      display: none;
+      flex-direction: column;
+      background: rgba(6, 12, 26, 0.95);
+      backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      border-radius: 16px;
+      padding: 11px 13px;
+      z-index: 28;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+    }
+    .topics-panel.open { display: flex; }
+    .topics-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .topics-title { font-size: 13.5px; font-weight: 800; color: #7dd3fc; }
+    .topics-tabs { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 5px; margin-bottom: 7px; flex-shrink: 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+    .topic-tab {
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.85);
+      color: #cbd5e1;
+      font: 700 11px 'Noto Sans HK', sans-serif;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .topic-tab.active { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #fff; }
+    .topics-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+    .tp-badge-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tp-card { background: rgba(15, 23, 42, 0.76); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 11px; padding: 9px 10px; }
+    .tp-sec-title { font-size: 12px; font-weight: 800; color: #fde68a; margin-bottom: 6px; }
+    .tp-svg { width: 100%; height: auto; background: rgba(4, 7, 17, 0.65); border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.2); display: block; margin-bottom: 6px; }
+    .tp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #e2e8f0; margin-top: 4px; }
+    .tp-btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+    .tp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px; }
+    .tp-grid-2 label, .tp-sliders label { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(4, 7, 17, 0.55); padding: 4px 7px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.18); font-size: 11.5px; }
+    .tp-grid-2 input[type="number"] { width: 64px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(96, 165, 250, 0.35); border-radius: 5px; color: #fde68a; font-weight: 700; padding: 2px 5px; }
+    .tp-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
+    .tp-sliders input[type="range"] { width: 88px; }
+    .tp-mono { font-family: 'Noto Serif HK', 'PingFang HK', serif; font-size: 11.5px; line-height: 1.5; color: #e2e8f0; margin-top: 6px; background: rgba(4, 7, 17, 0.55); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.16); overflow-wrap: anywhere; }
+    .tp-result { margin-top: 6px; padding: 6px 8px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: rgba(52, 211, 153, 0.16); color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.45); }
+    .tp-result.warn { background: rgba(251, 191, 36, 0.16); color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
+    .tp-result.bad { background: rgba(251, 113, 133, 0.16); color: #fecdd3; border-color: rgba(251, 113, 133, 0.45); }
+    .tp-hint { font-size: 11px; color: #94a3b8; line-height: 1.45; margin-top: 4px; }
+    .tp-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .tp-table th, .tp-table td { border-bottom: 1px solid rgba(148, 163, 184, 0.16); padding: 3px 5px; text-align: right; }
+    .tp-table th:first-child, .tp-table td:first-child { text-align: center; }
+    .tp-table th { color: #7dd3fc; }
+
     .mob-hud-tabs { display: none; gap: 5px; pointer-events: auto; }
     .mob-tab {
       border: 1px solid var(--border);
@@ -471,6 +526,8 @@
       .t-readout { min-width: auto; font-size: 10.5px; }
       .sliders-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
       .quiz-opts { grid-template-columns: 1fr; }
+      .topics-panel { top: 6px; right: 6px; left: 6px; width: auto; max-height: calc(100% - 12px); }
+      .tp-sliders { grid-template-columns: 1fr; }
     }
 
     @media (max-height: 540px) {
@@ -496,7 +553,7 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./vendor/three/three.module.js"
+        "three": "./vendor/three/three.module.min.js"
       }
     }
   </script>
@@ -512,9 +569,10 @@
         <button class="lens-btn active" data-lens="fusion" id="btn-lens-fusion"></button>
       </div>
       <div class="top-actions">
-        <button class="pill-btn active" id="btn-pins"></button>
-        <button class="pill-btn" id="btn-lang"></button>
-        <button class="pill-btn quiz" id="btn-quiz"></button>
+        <button type="button" class="pill-btn active" id="btn-pins"></button>
+        <button type="button" class="pill-btn" id="btn-lang"></button>
+        <button type="button" class="pill-btn" id="btn-topics" aria-expanded="false" aria-controls="topics-panel"></button>
+        <button type="button" class="pill-btn quiz" id="btn-quiz"></button>
       </div>
     </header>
 
@@ -582,6 +640,15 @@
         <div class="pin-sec-lbl" id="pin-d-trap-lbl" style="color:#fb7185"></div>
         <div class="pin-sec-txt" id="pin-d-trap"></div>
       </div>
+
+      <aside class="topics-panel" id="topics-panel" role="dialog" aria-modal="false" aria-labelledby="topics-title">
+        <div class="topics-head">
+          <div class="topics-title" id="topics-title"></div>
+          <button type="button" class="pin-close" id="topics-close" aria-label="關閉專題面板">✕</button>
+        </div>
+        <div class="topics-tabs" id="topics-tabs"></div>
+        <div class="topics-body" id="topics-body"></div>
+      </aside>
 
       <div class="quiz-overlay" id="quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
         <div class="quiz-card">

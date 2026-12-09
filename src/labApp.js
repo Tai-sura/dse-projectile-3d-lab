@@ -9,6 +9,7 @@ import {
   fmtAbsSig,
 } from './labData.js';
 import { createLabScene3D, computeMetrics } from './labScene3d.js';
+import { createTopicsController } from './labTopics.js';
 
 const stageWrap = document.getElementById('stage-wrap');
 const canvas = document.getElementById('gl-canvas');
@@ -46,15 +47,36 @@ const state = {
   quizDone: false,
   savedSimState: null,
   lastFocusEl: null,
+  topicsOpen: false,
+  activeTopic: 'intercept',
+  topicOverlay: null,
 };
 
 let needsRender = true;
+let topicNeedsRefresh = false;
 let lastCamSettled = false;
-function markDirty() {
+function markDirty(refreshTopics = false) {
   needsRender = true;
+  if (refreshTopics) topicNeedsRefresh = true;
 }
 
-const scene3d = createLabScene3D(canvas, { onInteract: markDirty });
+const scene3d = createLabScene3D(canvas, { onInteract: () => markDirty(false) });
+const topicsCtrl = createTopicsController({
+  panelEl: document.getElementById('topics-panel'),
+  state,
+  getMetrics: () => computeMetrics(state),
+  getLang: () => state.lang,
+  onOverlayChange: (ov) => {
+    state.topicOverlay = ov;
+    markDirty(false);
+    stepFrame(true);
+  },
+  onApplySimPatch: (patch) => {
+    window.__labApi.setState(patch);
+    topicNeedsRefresh = true;
+    topicsCtrl.refresh();
+  },
+});
 let pinEls = {};
 
 function syncResize() {
@@ -96,6 +118,11 @@ function buildStaticControls() {
   });
 
   document.getElementById('btn-lang').textContent = txt.langBtn;
+  const btnTopics = document.getElementById('btn-topics');
+  btnTopics.textContent = txt.topicsBtn;
+  btnTopics.classList.toggle('active', state.topicsOpen);
+  btnTopics.setAttribute('aria-expanded', String(Boolean(state.topicsOpen)));
+  document.getElementById('topics-title').textContent = txt.topicsTitle;
   document.getElementById('btn-quiz').textContent = txt.quizBtn;
   const btnPins = document.getElementById('btn-pins');
   btnPins.textContent = txt.pinsToggle;
@@ -170,6 +197,7 @@ function buildStaticControls() {
     b.setAttribute('aria-pressed', String(Boolean(state[tk])));
     b.onclick = () => {
       state[tk] = !state[tk];
+      topicNeedsRefresh = true;
       syncSlidersDOM();
       buildStaticControls();
       stepFrame(true);
@@ -230,7 +258,7 @@ function applyPreset(key, overrideTime = null) {
   }
   syncSlidersDOM();
   buildStaticControls();
-  markDirty();
+  markDirty(true);
 }
 
 function syncSlidersDOM() {
@@ -720,6 +748,10 @@ function stepFrame(instantCam = false) {
   updateHUD(metrics);
   pinsLayer.style.display = state.showPins ? 'block' : 'none';
   layoutPinsDeCollided(pinsProjected);
+  if (state.topicsOpen && topicNeedsRefresh) {
+    topicNeedsRefresh = false;
+    topicsCtrl.refresh();
+  }
   lastCamSettled = Boolean(camSettled);
   needsRender = false;
 }
@@ -752,8 +784,26 @@ document.getElementById('btn-lang').onclick = () => {
   state.lang = state.lang === 'zh' ? 'en' : 'zh';
   buildStaticControls();
   syncSlidersDOM();
+  topicNeedsRefresh = true;
   stepFrame(false);
 };
+
+function closeTopicsPanel() {
+  topicsCtrl.close();
+  buildStaticControls();
+  stepFrame(true);
+}
+
+document.getElementById('btn-topics').onclick = () => {
+  if (state.topicsOpen) {
+    closeTopicsPanel();
+  } else {
+    topicsCtrl.open(state.activeTopic);
+    buildStaticControls();
+    stepFrame(true);
+  }
+};
+document.getElementById('topics-close').onclick = closeTopicsPanel;
 
 document.getElementById('btn-pins').onclick = () => {
   state.showPins = !state.showPins;
@@ -815,6 +865,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (state.quizOpen) {
       closeQuiz();
+    } else if (state.topicsOpen) {
+      closeTopicsPanel();
+      document.getElementById('btn-topics').focus();
     } else if (state.activePinId) {
       openPin(null);
     }
@@ -825,7 +878,7 @@ document.addEventListener('keydown', (e) => {
   document.getElementById(`sl-${k}`).oninput = (e) => {
     state[k] = Number(e.target.value);
     syncSlidersDOM();
-    markDirty();
+    markDirty(true);
     stepFrame(false);
   };
 });
@@ -933,6 +986,12 @@ window.__labApi = {
         return { id, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       }),
   renderNow: () => stepFrame(true),
+  openTopic: (tabId) => {
+    topicsCtrl.open(tabId || state.activeTopic);
+    buildStaticControls();
+    stepFrame(true);
+  },
+  closeTopics: () => closeTopicsPanel(),
 };
 
 // Non-Blocking Boot & Idle-Friendly Loop

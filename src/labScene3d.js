@@ -432,8 +432,164 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   // Layers
   const mathsGroup = new THREE.Group();
   const physicsGroup = new THREE.Group();
+  const topicGroup = new THREE.Group();
   scene.add(mathsGroup);
   scene.add(physicsGroup);
+  scene.add(topicGroup);
+
+  let lastTopicKey = '';
+  function clearTopicGroup() {
+    while (topicGroup.children.length > 0) {
+      const ch = topicGroup.children[0];
+      topicGroup.remove(ch);
+      if (ch.geometry) ch.geometry.dispose();
+      if (ch.material) {
+        if (ch.material.map) ch.material.map.dispose();
+        ch.material.dispose();
+      }
+    }
+  }
+
+  function rebuildTopicOverlay(state, m) {
+    const ov = state.topicOverlay;
+    if (!ov) {
+      if (lastTopicKey !== '') {
+        clearTopicGroup();
+        lastTopicKey = '';
+      }
+      return;
+    }
+    const key =
+      ov.type === 'trig3d'
+        ? `trig3d_${ov.azimDeg}_${m.cur.x.toFixed(2)}_${m.cur.y.toFixed(2)}_${m.cur.vy.toFixed(2)}`
+        : JSON.stringify(ov);
+    if (key === lastTopicKey) return;
+    lastTopicKey = key;
+    clearTopicGroup();
+
+    if (ov.type === 'transform' && ov.refParams) {
+      const refM = computeMetrics({ ...ov.refParams, t: 0 });
+      if (!refM.isVertical) {
+        const pts = [];
+        for (let i = 0; i <= 50; i++) {
+          const tt = (i / 50) * refM.tFlight;
+          pts.push(new THREE.Vector3(refM.vx0 * tt, Math.max(0, refM.h0 + refM.vy0 * tt - 0.5 * EARTH_G * tt * tt), -0.18));
+        }
+        const refLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineDashedMaterial({ color: '#f59e0b', dashSize: 0.75, gapSize: 0.45 })
+        );
+        refLine.computeLineDistances();
+        topicGroup.add(refLine);
+        const vDot = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), new THREE.MeshBasicMaterial({ color: '#f59e0b' }));
+        vDot.position.set(refM.h, refM.k, -0.18);
+        topicGroup.add(vDot);
+        const lbl = makeSpriteLabel('基準 f(x)', '#fbbf24', 7.4, 22);
+        lbl.position.set(refM.h, refM.k + 2.0, -0.18);
+        topicGroup.add(lbl);
+      }
+    } else if (ov.type === 'circle') {
+      const { xc = 24, yc = 14, r = 6, lineM = 0.4, lineD = 6 } = ov;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r, 0.16, 10, 72),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+      );
+      ring.position.set(xc, yc, 0.14);
+      topicGroup.add(ring);
+      const centerDot = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), new THREE.MeshBasicMaterial({ color: '#7dd3fc' }));
+      centerDot.position.set(xc, yc, 0.14);
+      topicGroup.add(centerDot);
+
+      const xMin = Math.min(-2, xc - r - 6);
+      const xMax = Math.max(46, xc + r + 8);
+      addSeg(
+        topicGroup,
+        new THREE.Vector3(xMin, lineM * xMin + lineD, 0.14),
+        new THREE.Vector3(xMax, lineM * xMax + lineD, 0.14),
+        0.11,
+        new THREE.MeshBasicMaterial({ color: '#e879f9' })
+      );
+
+      const A = 1 + lineM * lineM;
+      const B = 2 * (lineM * (lineD - yc) - xc);
+      const C = xc * xc + (lineD - yc) * (lineD - yc) - r * r;
+      const disc = B * B - 4 * A * C;
+      if (Math.abs(disc) <= 1e-4) {
+        const tx = -B / (2 * A);
+        const ty = lineM * tx + lineD;
+        const tDot = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 14), new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+        tDot.position.set(tx, ty, 0.16);
+        topicGroup.add(tDot);
+        addSeg(
+          topicGroup,
+          new THREE.Vector3(xc, yc, 0.15),
+          new THREE.Vector3(tx, ty, 0.15),
+          0.11,
+          new THREE.MeshBasicMaterial({ color: '#34d399' })
+        );
+        // Right-angle marker at tangent point
+        const uRad = new THREE.Vector2(xc - tx, yc - ty).normalize().multiplyScalar(1.2);
+        const uTan = new THREE.Vector2(1, lineM).normalize().multiplyScalar(1.2);
+        const pA = new THREE.Vector3(tx + uRad.x, ty + uRad.y, 0.16);
+        const pB = new THREE.Vector3(tx + uRad.x + uTan.x, ty + uRad.y + uTan.y, 0.16);
+        const pC = new THREE.Vector3(tx + uTan.x, ty + uTan.y, 0.16);
+        const raLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([pA, pB, pC]),
+          new THREE.LineBasicMaterial({ color: '#34d399' })
+        );
+        topicGroup.add(raLine);
+        const lbl = makeSpriteLabel('切線 ⊥ 半徑', '#6ee7b7', 8.4, 22);
+        lbl.position.set((xc + tx) * 0.5, (yc + ty) * 0.5 + 1.8, 0.16);
+        topicGroup.add(lbl);
+      } else if (disc > 1e-4) {
+        const sq = Math.sqrt(disc);
+        [(-B + sq) / (2 * A), (-B - sq) / (2 * A)].forEach((px) => {
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 12), new THREE.MeshBasicMaterial({ color: '#e879f9' }));
+          dot.position.set(px, lineM * px + lineD, 0.16);
+          topicGroup.add(dot);
+        });
+      }
+    } else if (ov.type === 'trig3d') {
+      const psi = THREE.MathUtils.degToRad(ov.azimDeg ?? 30);
+      const sc = 0.3;
+      const ox = m.cur.x;
+      const oy = m.cur.y;
+      const vx3 = m.cur.vx * sc * Math.cos(psi);
+      const vz3 = m.cur.vx * sc * Math.sin(psi);
+      const vy3 = m.cur.vy * sc;
+      const p0 = new THREE.Vector3(ox, oy, 0.12);
+      const pProj = new THREE.Vector3(ox + vx3, oy, 0.12 + vz3);
+      const pTip = new THREE.Vector3(ox + vx3, oy + vy3, 0.12 + vz3);
+      addSeg(topicGroup, p0, pTip, 0.13, new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+      addSeg(topicGroup, p0, pProj, 0.12, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+      if (Math.abs(vy3) > 0.1) {
+        const dropLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([pProj, pTip]),
+          new THREE.LineDashedMaterial({ color: '#fb7185', dashSize: 0.4, gapSize: 0.25 })
+        );
+        dropLine.computeLineDistances();
+        topicGroup.add(dropLine);
+      }
+      const lbl = makeSpriteLabel('水平投影 / 傾角 φ', '#7dd3fc', 9.0, 22);
+      lbl.position.set(pProj.x, Math.max(1.5, pProj.y - 1.6), pProj.z);
+      topicGroup.add(lbl);
+    } else if (ov.type === 'mission') {
+      const minR = ov.minR ?? 50;
+      const maxR = ov.maxR ?? 55;
+      const pad = new THREE.Mesh(
+        new THREE.PlaneGeometry(maxR - minR, 4.8),
+        new THREE.MeshBasicMaterial({ color: '#34d399', transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+      );
+      pad.rotation.x = -Math.PI * 0.5;
+      pad.position.set((minR + maxR) * 0.5, 0.05, 0);
+      topicGroup.add(pad);
+      addSeg(topicGroup, new THREE.Vector3(minR, 0.08, -2.4), new THREE.Vector3(minR, 0.08, 2.4), 0.12, new THREE.MeshBasicMaterial({ color: '#34d399' }));
+      addSeg(topicGroup, new THREE.Vector3(maxR, 0.08, -2.4), new THREE.Vector3(maxR, 0.08, 2.4), 0.12, new THREE.MeshBasicMaterial({ color: '#34d399' }));
+      const lbl = makeSpriteLabel('🎯 目標區 50–55 m', '#6ee7b7', 9.2, 22);
+      lbl.position.set((minR + maxR) * 0.5, 2.4, 0);
+      topicGroup.add(lbl);
+    }
+  }
 
   const MAX_SEG = 120;
   const trajCoreMat = new THREE.MeshBasicMaterial({ color: '#ffd978' });
@@ -990,12 +1146,15 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     landingRing.visible = !m.hitWallAtWall && !m.isVertical;
     landingRing.position.set(clamp(m.range, 1, 230), 0.04, 0);
 
-    // Dynamic Camera Framing (supports negative roots x < 0, 200 m Moon arc, Landing Focus & Follow)
+    // Dynamic Camera Framing (supports negative roots x < 0, 200 m Moon arc, topic overlays, Landing Focus & Follow)
+    const ov = state.topicOverlay;
     const minSpanX = state.showRoots && !m.isVertical && m.rootAlpha < -1.0 ? Math.max(-44, m.rootAlpha - 4) : 0;
     const maxSpanX = Math.max(
       m.isVertical ? 14 : m.range,
       state.wall ? state.wallX + 8 : 30,
       state.compareMoon ? m.moonRange + 8 : 0,
+      ov?.type === 'circle' ? (ov.xc ?? 24) + (ov.r ?? 6) + 6 : 0,
+      ov?.type === 'mission' ? 58 : 0,
       26
     );
     const spanW = maxSpanX - minSpanX;
@@ -1003,6 +1162,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       m.k,
       state.wall ? state.wallH + 6 : 14,
       state.compareMoon ? m.moonK + 8 : 0,
+      ov?.type === 'circle' ? (ov.yc ?? 14) + (ov.r ?? 6) + 4 : 0,
       14
     );
     const asp = Math.max(0.45, camera.aspect);
@@ -1035,6 +1195,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       camState.curPos.distanceToSquared(tgtPos) < 1e-4 &&
       camState.curLook.distanceToSquared(camState.target) < 1e-4;
 
+    rebuildTopicOverlay(state, m);
     renderer.render(scene, camera);
 
     const rectW = canvasEl.clientWidth || renderer.domElement.width;
