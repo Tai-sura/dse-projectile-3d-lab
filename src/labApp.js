@@ -113,10 +113,6 @@ function buildStaticControls() {
 
   document.getElementById('btn-lang').textContent = txt.langBtn;
   document.getElementById('btn-quiz').textContent = txt.quizBtn;
-  const btnPins = document.getElementById('btn-pins');
-  btnPins.textContent = txt.pinsToggle;
-  btnPins.classList.toggle('active', state.showPins);
-  btnPins.setAttribute('aria-pressed', String(state.showPins));
 
   document.getElementById('lbl-assumptions').textContent = txt.assumptions;
   document.getElementById('lbl-hud-maths').textContent = txt.hudMaths;
@@ -208,6 +204,22 @@ function buildStaticControls() {
 
   const cStrip = document.getElementById('cam-strip');
   cStrip.innerHTML = '';
+  const appendPinsBtn = () => {
+    const bp = document.createElement('button');
+    bp.type = 'button';
+    bp.id = 'btn-pins';
+    bp.className = `cam-btn pins-btn ${state.showPins ? 'active' : ''}`;
+    bp.textContent = txt.pinsToggle;
+    bp.setAttribute('aria-pressed', String(state.showPins));
+    bp.onclick = () => {
+      state.showPins = !state.showPins;
+      bp.classList.toggle('active', state.showPins);
+      bp.setAttribute('aria-pressed', String(state.showPins));
+      markDirty();
+      stepFrame(false);
+    };
+    cStrip.appendChild(bp);
+  };
   Object.entries(txt.views).forEach(([vk, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -222,22 +234,25 @@ function buildStaticControls() {
       stepFrame(true);
     };
     cStrip.appendChild(b);
+    if (vk === '3d') appendPinsBtn();
   });
 
   const tStrip = document.getElementById('toggle-strip');
   tStrip.innerHTML = '';
-  ['compareAngles', 'wall', 'showLine', 'compareMoon', 'dropSphere'].forEach((tk) => {
+  const visibleToggles = state.cartMode
+    ? []
+    : state.summaryMode
+      ? ['dropSphere']
+      : state.preset === 'horiz'
+        ? ['compareAngles', 'wall', 'dropSphere']
+        : ['compareAngles', 'wall'];
+  visibleToggles.forEach((tk) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `toggle-btn ${!state.cartMode && !state.summaryMode && state[tk] ? 'active' : ''}`;
+    b.className = `toggle-btn ${!state.cartMode && state[tk] ? 'active' : ''}`;
     b.textContent = txt.toggles[tk];
-    b.setAttribute('aria-pressed', String(!state.cartMode && !state.summaryMode && Boolean(state[tk])));
+    b.setAttribute('aria-pressed', String(!state.cartMode && Boolean(state[tk])));
     b.onclick = () => {
-      if (state.cartMode || state.summaryMode) {
-        state.cartMode = false;
-        state.summaryMode = false;
-        state.preset = 'range45';
-      }
       state[tk] = !state[tk];
       syncSlidersDOM();
       buildStaticControls();
@@ -689,8 +704,8 @@ function updateHUD(m, sceneDebug) {
   document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 判別式 Δ' : '📐 Maths Δ';
   document.getElementById('mtab-hide').textContent = state.lang === 'zh' ? '收起面板' : 'Hide HUD';
 
-  document.getElementById('toggle-strip').parentElement.style.display = (m.cartMode || m.summaryMode) ? 'none' : '';
-  document.getElementById('cam-strip').style.display = m.summaryMode ? 'none' : '';
+  document.getElementById('toggle-strip').parentElement.style.display = m.cartMode ? 'none' : '';
+  document.getElementById('cam-strip').style.display = '';
   document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
   document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
   document.getElementById('summary-panel').classList.toggle('mob-hide', state.mobHudTab === 'hide');
@@ -848,15 +863,6 @@ document.getElementById('btn-lang').onclick = () => {
   state.lang = state.lang === 'zh' ? 'en' : 'zh';
   buildStaticControls();
   syncSlidersDOM();
-  stepFrame(false);
-};
-
-document.getElementById('btn-pins').onclick = () => {
-  state.showPins = !state.showPins;
-  const btn = document.getElementById('btn-pins');
-  btn.classList.toggle('active', state.showPins);
-  btn.setAttribute('aria-pressed', String(state.showPins));
-  markDirty();
   stepFrame(false);
 };
 

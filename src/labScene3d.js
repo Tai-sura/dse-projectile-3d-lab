@@ -1407,7 +1407,10 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
       const tH = Math.min(sumT % 2.4, Math.sqrt((2 * 14) / EARTH_G));
       if (sumHorizBall) sumHorizBall.position.set(18 * tH, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), 0);
-      if (sumHorizDrop) sumHorizDrop.position.set(0, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), -0.1);
+      if (sumHorizDrop) {
+        sumHorizDrop.visible = Boolean(state.dropSphere);
+        sumHorizDrop.position.set(0, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), -0.1);
+      }
       const vW = 23.5 * Math.SQRT1_2;
       const tW = Math.min(sumT % 4.2, (2 * vW) / EARTH_G);
       if (sumWallBall) sumWallBall.position.set(vW * tW, Math.max(0, vW * tW - 0.5 * EARTH_G * tW * tW), 0);
@@ -1422,13 +1425,38 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
       moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
 
-      if (camState.view !== 'custom') {
+      if (camState.view === 'landing') {
+        camState.target.set(33, 6.5, 0);
+        camState.dist = 28;
+        camState.yaw = -0.52;
+        camState.pitch = 0.28;
+      } else if (camState.view === 'follow') {
+        const foc = state.summaryFocus || 'auto';
+        const ph = state.summaryPhase ?? 0;
+        if (foc === 'near' || (foc === 'auto' && ph < 0.22)) {
+          camState.target.set(cbx, Math.max(0.45, cby), Z_CART_SPLIT * 0.5);
+          camState.dist = 3.2;
+        } else if (foc === 'far' || (foc === 'auto' && ph > 0.72)) {
+          const mp = sumMoonBall ? sumMoonBall.position : new THREE.Vector3(60, 25, 0);
+          camState.target.set(mp.x + 2, Math.max(10, mp.y), 0);
+          camState.dist = 55;
+        } else {
+          const wp = sumWallBall ? sumWallBall.position : new THREE.Vector3(24, 9, 0);
+          camState.target.set(wp.x + 2, Math.max(5.5, wp.y), 0);
+          camState.dist = 24;
+        }
+      } else if (camState.view !== 'custom') {
         const pose = evalSummaryPose(state.summaryPhase ?? 0, state.summaryFocus || 'auto');
         const aspScale = Math.max(1, 1.35 / Math.max(0.55, camera.aspect));
         camState.target.set(pose.tx, pose.ty, 0);
         camState.dist = clamp(pose.dist * aspScale, 2.8, 340);
-        camState.yaw = pose.yaw;
-        camState.pitch = pose.pitch;
+        if (camState.view === '2d') {
+          camState.yaw = 0;
+          camState.pitch = 0.02;
+        } else {
+          camState.yaw = pose.yaw;
+          camState.pitch = pose.pitch;
+        }
       }
     } else if (inCart) {
       // Update 2025 DSE Q.2 Cannon Cart 1:1 Metre Visual + Oblique Equivalence + 0.25s Afterimages
