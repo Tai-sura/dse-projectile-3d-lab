@@ -229,7 +229,7 @@ function buildStaticControls() {
     b.onclick = () => {
       state.view = vk;
       state.cartFrame = 'ground';
-      const targetView = vk === '3d' ? (state.cartMode ? 'cartHero' : state.preset === 'horiz' ? 'horizHero' : '3d') : vk;
+      const targetView = vk === '3d' ? (state.cartMode ? 'cartHero' : '3d') : vk;
       scene3d.setCameraView(targetView);
       buildStaticControls();
       stepFrame(true);
@@ -317,7 +317,7 @@ function applyPreset(key, overrideTime = null) {
     state.speedMult = 0.5;
   }
   state.view = '3d';
-  scene3d.setCameraView(state.cartMode ? 'cartHero' : key === 'horiz' ? 'horizHero' : '3d');
+  scene3d.setCameraView(state.cartMode ? 'cartHero' : '3d');
 
   const m = computeMetrics({ ...state, t: 0 });
   if (overrideTime !== null) {

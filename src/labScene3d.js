@@ -382,11 +382,11 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
   const camState = {
     view: '3d',
-    yaw: -0.32,
-    pitch: 0.21,
+    yaw: 0.03,
+    pitch: 0.17,
     dist: 42,
     target: new THREE.Vector3(20, 9.5, 0),
-    curPos: new THREE.Vector3(8, 18, 42),
+    curPos: new THREE.Vector3(21.2, 16.6, 42),
     curLook: new THREE.Vector3(20, 9.5, 0),
   };
 
@@ -1305,8 +1305,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   function setCameraView(v) {
     camState.view = v;
     if (v === '2d') { camState.yaw = 0; camState.pitch = 0.02; }
-    else if (v === '3d') { camState.yaw = -0.32; camState.pitch = 0.21; }
-    else if (v === 'horizHero') { camState.yaw = 0.03; camState.pitch = 0.17; }
+    else if (v === '3d' || v === 'horizHero') { camState.yaw = 0.03; camState.pitch = 0.17; }
     else if (v === 'cartHero') { camState.yaw = 0.42; camState.pitch = 0.26; }
     else if (v === 'landing') { camState.yaw = -0.52; camState.pitch = 0.28; }
   }
@@ -1336,7 +1335,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   function evalSummaryPose(phase, focus) {
     const kNear = { tx: 0.95, ty: 0.86, dist: 4.65, yaw: 0.42, pitch: 0.24 };
     const kMidOblique = { tx: 22.0, ty: 10.5, dist: 56.0, yaw: -0.78, pitch: 0.24 };
-    const kMid = { tx: 28.0, ty: 14.0, dist: 64.0, yaw: -0.28, pitch: 0.18 };
+    const kMid = { tx: 28.0, ty: 14.0, dist: 64.0, yaw: 0.03, pitch: 0.17 };
     const kFar = { tx: 78.0, ty: 35.0, dist: 180.0, yaw: -0.78, pitch: 0.21 };
 
     if (focus === 'near') return kNear;
@@ -1762,7 +1761,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       } else if (camState.view === 'landing') {
         camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
         camState.dist = 28;
-      } else if (camState.view === 'horizHero' && asp >= 1.15) {
+      } else if ((camState.view === 'horizHero' || (state.preset === 'horiz' && camState.view === '3d')) && asp >= 1.15) {
         camState.target.set(maxSpanX * 0.40, maxSpanY * 0.84, 0);
         const fitW = (maxSpanX * 1.22) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
         const fitH = (maxSpanY * 2.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
