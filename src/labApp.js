@@ -10,6 +10,7 @@ import {
 } from './labData.js';
 import { createLabScene3D, computeMetrics } from './labScene3d.js';
 import { createTopicsController } from './labTopics.js';
+import { createLessonController } from './labLesson.js';
 
 const stageWrap = document.getElementById('stage-wrap');
 const canvas = document.getElementById('gl-canvas');
@@ -20,7 +21,7 @@ const state = {
   lens: 'fusion',
   preset: 'range45',
   view: '3d',
-  u: 22,
+  u: 28,
   theta: 45,
   h0: 0,
   wall: false,
@@ -50,14 +51,20 @@ const state = {
   topicsOpen: false,
   activeTopic: 'intercept',
   topicOverlay: null,
+  lessonOpen: false,
+  savedSimStateBeforeLesson: null,
 };
 
 let needsRender = true;
 let topicNeedsRefresh = false;
+let lessonNeedsRefresh = false;
 let lastCamSettled = false;
 function markDirty(refreshTopics = false) {
   needsRender = true;
-  if (refreshTopics) topicNeedsRefresh = true;
+  if (refreshTopics) {
+    topicNeedsRefresh = true;
+    lessonNeedsRefresh = true;
+  }
 }
 
 const scene3d = createLabScene3D(canvas, { onInteract: () => markDirty(false) });
@@ -77,20 +84,44 @@ const topicsCtrl = createTopicsController({
     topicsCtrl.refresh();
   },
 });
+const lessonCtrl = createLessonController({
+  panelEl: document.getElementById('lesson-panel'),
+  state,
+  getLang: () => state.lang,
+  onOverlayChange: (ov) => {
+    state.topicOverlay = ov;
+    markDirty(false);
+    stepFrame(true);
+  },
+  onApplySimPatch: (patch) => {
+    window.__labApi.setState(patch);
+    lessonNeedsRefresh = true;
+    lessonCtrl.refresh();
+  },
+});
 let pinEls = {};
 
+let lastStageW = 0;
+let lastStageH = 0;
 function syncResize() {
   const rect = stageWrap.getBoundingClientRect();
-  scene3d.resize(Math.max(260, Math.floor(rect.width)), Math.max(120, Math.floor(rect.height)));
-  markDirty();
+  const rw = Math.max(260, Math.floor(rect.width));
+  const rh = Math.max(120, Math.floor(rect.height));
+  if (rw !== lastStageW || rh !== lastStageH) {
+    lastStageW = rw;
+    lastStageH = rh;
+    scene3d.resize(rw, rh);
+    markDirty();
+  }
 }
 window.addEventListener('resize', syncResize);
-if (window.ResizeObserver) {
-  new ResizeObserver(() => {
-    syncResize();
-    stepFrame(true);
-  }).observe(stageWrap);
-}
+const stageResizeObserver = window.ResizeObserver
+  ? new ResizeObserver(() => {
+      syncResize();
+      stepFrame(true);
+    })
+  : null;
+if (stageResizeObserver) stageResizeObserver.observe(stageWrap);
 syncResize();
 
 function renderTagPills(containerEl, tags) {
@@ -118,6 +149,11 @@ function buildStaticControls() {
   });
 
   document.getElementById('btn-lang').textContent = txt.langBtn;
+  const btnLesson = document.getElementById('btn-lesson');
+  btnLesson.textContent = txt.lessonBtn;
+  btnLesson.classList.toggle('active', state.lessonOpen);
+  btnLesson.setAttribute('aria-expanded', String(Boolean(state.lessonOpen)));
+  document.getElementById('lesson-title').textContent = txt.lessonTitle;
   const btnTopics = document.getElementById('btn-topics');
   btnTopics.textContent = txt.topicsBtn;
   btnTopics.classList.toggle('active', state.topicsOpen);
@@ -744,6 +780,7 @@ function layoutPinsDeCollided(pinsProjected) {
 }
 
 function stepFrame(instantCam = false) {
+  syncResize();
   const { metrics, pinsProjected, camSettled } = scene3d.render(state, EXAM_PINS, instantCam);
   updateHUD(metrics);
   pinsLayer.style.display = state.showPins ? 'block' : 'none';
@@ -751,6 +788,10 @@ function stepFrame(instantCam = false) {
   if (state.topicsOpen && topicNeedsRefresh) {
     topicNeedsRefresh = false;
     topicsCtrl.refresh();
+  }
+  if (state.lessonOpen && lessonNeedsRefresh) {
+    lessonNeedsRefresh = false;
+    lessonCtrl.refresh();
   }
   lastCamSettled = Boolean(camSettled);
   needsRender = false;
@@ -794,7 +835,72 @@ function closeTopicsPanel() {
   stepFrame(true);
 }
 
+function saveLessonSimState() {
+  if (state.savedSimStateBeforeLesson) return;
+  state.savedSimStateBeforeLesson = {
+    preset: state.preset,
+    u: state.u,
+    theta: state.theta,
+    h0: state.h0,
+    wall: state.wall,
+    wallX: state.wallX,
+    wallH: state.wallH,
+    compareAngles: state.compareAngles,
+    compareMoon: state.compareMoon,
+    dropSphere: state.dropSphere,
+    showRoots: state.showRoots,
+    showLine: state.showLine,
+    showPins: state.showPins,
+    view: state.view,
+    playing: state.playing,
+    mobHudTab: state.mobHudTab,
+  };
+}
+
+function openLessonPanel(sceneIdx = 0) {
+  if (state.topicsOpen) topicsCtrl.close();
+  if (state.quizOpen) closeQuiz();
+  saveLessonSimState();
+  stageWrap.classList.add('lesson-active');
+  window.__labApi.setState({
+    preset: 'range45',
+    u: 28,
+    theta: 45,
+    h0: 0,
+    wall: false,
+    compareAngles: true,
+    compareMoon: false,
+    showLine: false,
+    showPins: false,
+    view: '2d',
+    playing: false,
+  });
+  lessonCtrl.open(sceneIdx);
+  buildStaticControls();
+  stepFrame(true);
+}
+
+function closeLessonPanel() {
+  lessonCtrl.close();
+  stageWrap.classList.remove('lesson-active');
+  if (state.savedSimStateBeforeLesson) {
+    Object.assign(state, state.savedSimStateBeforeLesson);
+    state.savedSimStateBeforeLesson = null;
+    scene3d.setCameraView(state.view);
+    syncSlidersDOM();
+  }
+  buildStaticControls();
+  stepFrame(true);
+}
+
+document.getElementById('btn-lesson').onclick = () => {
+  if (state.lessonOpen) closeLessonPanel();
+  else openLessonPanel(0);
+};
+document.getElementById('lesson-close').onclick = closeLessonPanel;
+
 document.getElementById('btn-topics').onclick = () => {
+  if (state.lessonOpen) closeLessonPanel();
   if (state.topicsOpen) {
     closeTopicsPanel();
   } else {
@@ -865,6 +971,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (state.quizOpen) {
       closeQuiz();
+    } else if (state.lessonOpen) {
+      closeLessonPanel();
+      document.getElementById('btn-lesson').focus();
     } else if (state.topicsOpen) {
       closeTopicsPanel();
       document.getElementById('btn-topics').focus();
@@ -992,6 +1101,10 @@ window.__labApi = {
     stepFrame(true);
   },
   closeTopics: () => closeTopicsPanel(),
+  openLesson: (sceneIdx = 0) => openLessonPanel(sceneIdx),
+  closeLesson: () => closeLessonPanel(),
+  setLessonStretch: (s) => lessonCtrl.setStretch(s),
+  setLessonH0: (h0Val) => lessonCtrl.setH0Trap(h0Val),
 };
 
 // Non-Blocking Boot & Idle-Friendly Loop

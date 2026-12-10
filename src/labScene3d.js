@@ -588,6 +588,148 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       const lbl = makeSpriteLabel('🎯 目標區 50–55 m', '#6ee7b7', 9.2, 22);
       lbl.position.set((minR + maxR) * 0.5, 2.4, 0);
       topicGroup.add(lbl);
+    } else if (ov.type === 'lesson304560') {
+      const lu = ov.u ?? 28;
+      const scIdx = ov.sceneIdx ?? 0;
+      const lh0 = scIdx === 5 ? (ov.h0Val ?? 6) : 0;
+      const stretchS = clamp(ov.stretchS ?? 1.0, 1.0, 3.0);
+      const m30 = computeMetrics({ u: lu, theta: 30, h0: lh0, wall: false, compareMoon: false, t: 0 });
+      const m45 = computeMetrics({ u: lu, theta: 45, h0: lh0, wall: false, compareMoon: false, t: 0 });
+      const m60 = computeMetrics({ u: lu, theta: 60, h0: lh0, wall: false, compareMoon: false, t: 0 });
+
+      const drawLessonCurve = (cm, col, opacity = 0.9, rad = 0.22, yMult = 1.0, dashed = false, z = 0.05) => {
+        if (dashed) {
+          const pts = [];
+          for (let i = 0; i <= 60; i++) {
+            const tt = (i / 60) * cm.tFlight;
+            const py = Math.max(0, yMult * (cm.h0 + cm.vy0 * tt - 0.5 * EARTH_G * tt * tt));
+            pts.push(new THREE.Vector3(cm.vx0 * tt, py, z));
+          }
+          const line = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineDashedMaterial({ color: col, dashSize: 1.1, gapSize: 0.55, transparent: true, opacity })
+          );
+          line.computeLineDistances();
+          topicGroup.add(line);
+          return;
+        }
+        class ScaledCurve extends THREE.Curve {
+          getPoint(u01, tgt = new THREE.Vector3()) {
+            const tt = clamp01(u01) * cm.tFlight;
+            const px = cm.vx0 * tt;
+            const py = Math.max(0, yMult * (cm.h0 + cm.vy0 * tt - 0.5 * EARTH_G * tt * tt));
+            return tgt.set(px, py, z);
+          }
+        }
+        const mesh = new THREE.Mesh(
+          new THREE.TubeGeometry(new ScaledCurve(), 90, rad, 8, false),
+          new THREE.MeshBasicMaterial({ color: col, transparent: opacity < 0.99, opacity })
+        );
+        topicGroup.add(mesh);
+      };
+
+      const addPin = (px, py, col, text, yOff = 2.0, z = 0.14) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.15, 10, 28), new THREE.MeshBasicMaterial({ color: col }));
+        ring.rotation.x = Math.PI * 0.5;
+        ring.position.set(px, Math.max(0.08, py), z);
+        topicGroup.add(ring);
+        if (text) {
+          const sp = makeSpriteLabel(text, col, 9.6, 22);
+          sp.position.set(px, py + yOff, z);
+          topicGroup.add(sp);
+        }
+      };
+
+      if (scIdx === 0) {
+        drawLessonCurve(m30, '#38bdf8', 0.92, 0.22);
+        drawLessonCurve(m45, '#fbbf24', 0.92, 0.22);
+        drawLessonCurve(m60, '#34d399', 0.92, 0.22);
+        [
+          { deg: 30, cm: m30, col: '#38bdf8' },
+          { deg: 45, cm: m45, col: '#fbbf24' },
+          { deg: 60, cm: m60, col: '#34d399' },
+        ].forEach((it) => {
+          const lbl = makeSpriteLabel(`${it.deg}°: a=${fmtSig(it.cm.a)}`, it.col, 8.6, 22);
+          lbl.position.set(it.cm.h, it.cm.k + 2.2, 0.15);
+          topicGroup.add(lbl);
+        });
+      } else if (scIdx === 1) {
+        drawLessonCurve(m30, '#38bdf8', 0.86, 0.2);
+        drawLessonCurve(m45, '#fbbf24', 0.86, 0.2);
+        drawLessonCurve(m60, '#34d399', 0.86, 0.2);
+        addPin(0, 0.08, '#f8fafc', '(0, 0)', 2.4);
+        addPin(m30.range, 0.08, '#fb7185', `30° & 60° 共根 (${fmtSig(m30.range)}, 0)`, 3.2);
+        addPin(m45.range, 0.08, '#fbbf24', `45° (${fmtSig(m45.range)}, 0)`, 2.2);
+      } else if (scIdx === 2) {
+        drawLessonCurve(m30, '#38bdf8', 0.85, 0.2);
+        drawLessonCurve(m45, '#fbbf24', 0.85, 0.2);
+        drawLessonCurve(m60, '#34d399', 0.85, 0.2);
+        [
+          { mult: '1×', cm: m30, col: '#38bdf8' },
+          { mult: '2×', cm: m45, col: '#fbbf24' },
+          { mult: '3×', cm: m60, col: '#34d399' },
+        ].forEach((it) => {
+          const vDot = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshBasicMaterial({ color: it.col }));
+          vDot.position.set(it.cm.h, it.cm.k, 0.14);
+          topicGroup.add(vDot);
+          const symPts = [new THREE.Vector3(it.cm.h, 0, 0.05), new THREE.Vector3(it.cm.h, it.cm.k, 0.05)];
+          const sym = new THREE.Line(new THREE.BufferGeometry().setFromPoints(symPts), new THREE.LineDashedMaterial({ color: it.col, dashSize: 0.7, gapSize: 0.45 }));
+          sym.computeLineDistances();
+          topicGroup.add(sym);
+          const hPts = [new THREE.Vector3(0, it.cm.k, 0.05), new THREE.Vector3(it.cm.h, it.cm.k, 0.05)];
+          const hLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(hPts), new THREE.LineDashedMaterial({ color: it.col, dashSize: 0.8, gapSize: 0.5, transparent: true, opacity: 0.55 }));
+          hLine.computeLineDistances();
+          topicGroup.add(hLine);
+          const lbl = makeSpriteLabel(`${it.mult} V(${fmtSig(it.cm.h)}, ${fmtSig(it.cm.k)})`, it.col, 9.6, 22);
+          lbl.position.set(it.cm.h, it.cm.k + 2.1, 0.16);
+          topicGroup.add(lbl);
+        });
+      } else if (scIdx === 3) {
+        drawLessonCurve(m45, '#fbbf24', 0.16, 0.13);
+        drawLessonCurve(m30, '#38bdf8', 0.92, 0.23);
+        drawLessonCurve(m60, '#34d399', 0.95, 0.24);
+        addSeg(topicGroup, new THREE.Vector3(m30.h, m30.k, 0.14), new THREE.Vector3(m60.h, m60.k, 0.14), 0.14, new THREE.MeshBasicMaterial({ color: '#fb7185' }));
+        addPin(m30.range, 0.08, '#fb7185', `同根 x=${fmtSig(m30.range)}m`, 2.6);
+        const ratioLbl = makeSpriteLabel(`y₆₀° = 3 × y₃₀° (${fmtSig(m30.k)} → ${fmtSig(m60.k)})`, '#fda4af', 11.4, 22);
+        ratioLbl.position.set(m30.h, (m30.k + m60.k) * 0.55, 0.2);
+        topicGroup.add(ratioLbl);
+      } else if (scIdx === 4) {
+        drawLessonCurve(m30, '#38bdf8', 0.72, 0.16, 1.0, true, 0.02);
+        drawLessonCurve(m60, '#34d399', 0.65, 0.16, 1.0, true, 0.02);
+        drawLessonCurve(m30, '#fbbf24', 1.0, 0.28, stretchS, false, 0.1);
+        [0.25, 0.5, 0.75].forEach((fracX) => {
+          const tt = fracX * m30.tFlight;
+          const px = m30.vx0 * tt;
+          const yBase = m30.vy0 * tt - 0.5 * EARTH_G * tt * tt;
+          const yTop = stretchS * yBase;
+          if (yTop > yBase + 0.3) {
+            addSeg(topicGroup, new THREE.Vector3(px, yBase, 0.12), new THREE.Vector3(px, yTop, 0.12), 0.11, new THREE.MeshBasicMaterial({ color: '#34d399' }));
+          }
+        });
+        addPin(0, 0.08, '#fb7185', '釘死 (0, 0)', 2.4);
+        addPin(m30.range, 0.08, '#fb7185', `釘死 (${fmtSig(m30.range)}, 0)`, 2.8);
+        const kCur = m30.k * stretchS;
+        const stLbl = makeSpriteLabel(`s = ${stretchS.toFixed(2)}× · 頂點高 ${fmtSig(kCur)}m`, '#fde68a', 10.6, 22);
+        stLbl.position.set(m30.h, kCur + 2.4, 0.18);
+        topicGroup.add(stLbl);
+      } else if (scIdx === 5) {
+        if (lh0 > 0.2) {
+          const plat = new THREE.Mesh(new THREE.BoxGeometry(3.2, lh0, 3.2), new THREE.MeshBasicMaterial({ color: '#1e3a5f', transparent: true, opacity: 0.65 }));
+          plat.position.set(-1.1, lh0 * 0.5, 0);
+          topicGroup.add(plat);
+        }
+        drawLessonCurve(m30, '#38bdf8', 0.92, 0.22);
+        drawLessonCurve(m60, '#34d399', 0.92, 0.22);
+        addPin(m30.range, 0.08, '#38bdf8', `30°: ${fmtSig(m30.range)}m`, 2.8);
+        addPin(m60.range, 0.08, '#34d399', `60°: ${fmtSig(m60.range)}m`, 2.2);
+        const deltaR = Math.abs(m30.range - m60.range);
+        if (deltaR > 0.3) {
+          addSeg(topicGroup, new THREE.Vector3(m60.range, 0.12, 0.14), new THREE.Vector3(m30.range, 0.12, 0.14), 0.15, new THREE.MeshBasicMaterial({ color: '#fb7185' }));
+          const spLbl = makeSpriteLabel(`落點分裂！ΔR = ${fmtSig(deltaR)} m`, '#fda4af', 10.4, 22);
+          spLbl.position.set((m30.range + m60.range) * 0.5, 5.2, 0.2);
+          topicGroup.add(spLbl);
+        }
+      }
     }
   }
 
@@ -783,8 +925,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     trajHaloMesh = new THREE.Mesh(new THREE.TubeGeometry(exactCurve, MAX_SEG, tubeR * 2.5, 8, false), trajHaloMat);
     scene.add(trajHaloMesh);
 
-    // 30° & 60° Exact Analytical Curves + Landing Rings
-    if (state.compareAngles && !m.isVertical) {
+    // 30° & 60° Exact Analytical Curves + Core Maths Labels
+    if (state.compareAngles && !m.isVertical && state.topicOverlay?.type !== 'lesson304560') {
       [
         { deg: 30, col: '#38bdf8' },
         { deg: 60, col: '#34d399' },
@@ -797,7 +939,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         );
         compGroup.add(mesh);
 
-        const lbl = makeSpriteLabel(`${alt.deg}° (R=${altM.range.toFixed(1)}m)`, alt.col, 6.2, 24);
+        const lbl = makeSpriteLabel(`${alt.deg}° V(${fmtSig(altM.h)}, ${fmtSig(altM.k)}) · R=${fmtSig(altM.range)}m`, alt.col, 9.6, 22);
         lbl.position.set(altM.h, altM.k + 1.8, 0.25);
         compGroup.add(lbl);
 
@@ -1051,7 +1193,17 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     ballMesh.scale.setScalar(ballSc);
     ballHalo.scale.set(3.8 * ballSc, 3.8 * ballSc, 1);
 
-    cliffMesh.visible = state.h0 > 0.2;
+    const ov = state.topicOverlay;
+    const inLesson = ov?.type === 'lesson304560';
+
+    compGroup.visible = !inLesson;
+    if (trajCoreMesh) trajCoreMesh.visible = !inLesson;
+    if (trajHaloMesh) trajHaloMesh.visible = !inLesson;
+    if (ghostTrailMesh) ghostTrailMesh.visible = !inLesson;
+    ballMesh.visible = !inLesson;
+    ballHalo.visible = !inLesson;
+
+    cliffMesh.visible = !inLesson && state.h0 > 0.2;
     cliffWire.visible = cliffMesh.visible;
     if (cliffMesh.visible) {
       cliffMesh.scale.set(1, state.h0, 1);
@@ -1060,8 +1212,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       cliffWire.position.set(-1.1, state.h0 * 0.5, 0);
     }
 
-    const showMaths = state.lens === 'maths' || state.lens === 'fusion';
-    const showPhys = state.lens === 'physics' || state.lens === 'fusion';
+    const showMaths = !inLesson && (state.lens === 'maths' || state.lens === 'fusion');
+    const showPhys = !inLesson && (state.lens === 'physics' || state.lens === 'fusion');
     mathsGroup.visible = showMaths;
     physicsGroup.visible = showPhys;
 
@@ -1143,11 +1295,11 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       if (wallTargetRing.visible) wallTargetRing.position.set(state.wallX, m.yAtWall, 0.05);
     }
 
-    landingRing.visible = !m.hitWallAtWall && !m.isVertical;
+    landingRing.visible = !inLesson && !m.hitWallAtWall && !m.isVertical;
     landingRing.position.set(clamp(m.range, 1, 230), 0.04, 0);
 
-    // Dynamic Camera Framing (supports negative roots x < 0, 200 m Moon arc, topic overlays, Landing Focus & Follow)
-    const ov = state.topicOverlay;
+    // Dynamic Camera Framing (supports negative roots x < 0, 200 m Moon arc, topic/lesson overlays)
+    const lu = ov?.u ?? 28;
     const minSpanX = state.showRoots && !m.isVertical && m.rootAlpha < -1.0 ? Math.max(-44, m.rootAlpha - 4) : 0;
     const maxSpanX = Math.max(
       m.isVertical ? 14 : m.range,
@@ -1155,6 +1307,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       state.compareMoon ? m.moonRange + 8 : 0,
       ov?.type === 'circle' ? (ov.xc ?? 24) + (ov.r ?? 6) + 6 : 0,
       ov?.type === 'mission' ? 58 : 0,
+      inLesson ? Math.max(84, (lu * lu) / EARTH_G + 8) : 0,
       26
     );
     const spanW = maxSpanX - minSpanX;
@@ -1163,6 +1316,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       state.wall ? state.wallH + 6 : 14,
       state.compareMoon ? m.moonK + 8 : 0,
       ov?.type === 'circle' ? (ov.yc ?? 14) + (ov.r ?? 6) + 4 : 0,
+      inLesson ? Math.max(34, (lu * lu * 3) / (8 * EARTH_G) + 7) : 0,
       14
     );
     const asp = Math.max(0.45, camera.aspect);
@@ -1174,8 +1328,9 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
       camState.dist = 28;
     } else if (camState.view !== 'custom') {
-      camState.target.set((minSpanX + maxSpanX) * 0.48, maxSpanY * 0.56, 0);
-      const fitW = (spanW * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+      const targetShift = inLesson && asp > 1.25 ? spanW * 0.16 : 0;
+      camState.target.set((minSpanX + maxSpanX) * 0.48 + targetShift, maxSpanY * 0.54, 0);
+      const fitW = (spanW * (inLesson && asp > 1.25 ? 1.38 : 1.15)) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
       const fitH = (maxSpanY * 1.52) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
       camState.dist = clamp(Math.max(fitW, fitH, 26), 24, 340);
     }
