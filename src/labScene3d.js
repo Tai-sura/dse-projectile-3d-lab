@@ -5,8 +5,8 @@ import { createEarthGroup, createMoonGroup } from './planetModels.js';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const clamp01 = (v) => clamp(v, 0, 1);
 
-const CART_SCALE = 10;
-const CART_LEVEL_Y = 4.5;
+const Z_CART_SPLIT = 0.42;
+const Z_OBLIQUE = -0.42;
 
 class ExactProjectileCurve extends THREE.Curve {
   constructor(vx0, vy0, h0, g, tSpan, z = 0, scale = 1, yOffset = 0) {
@@ -45,6 +45,7 @@ export function computeMetrics(params) {
     cartVx = 2.0,
     cartVy = 5.0,
     cartAccel = 0,
+    summaryMode = false,
     t,
   } = params;
   const g = EARTH_G; // Unified HKDSE Earth gravity = 9.81 m s^-2
@@ -260,7 +261,7 @@ export function computeMetrics(params) {
     moonVy = effU - MOON_G * tMoon;
   }
 
-  const tAnimMax = !cartMode && compareMoon ? Math.max(tStop, moonTFlight) : tStop;
+  const tAnimMax = summaryMode ? 15.71 : !cartMode && compareMoon ? Math.max(tStop, moonTFlight) : tStop;
   const moonSpeed = Math.hypot(vx0, moonVy);
 
   return {
@@ -271,6 +272,7 @@ export function computeMetrics(params) {
     mass,
     isVertical,
     cartMode: Boolean(cartMode),
+    summaryMode: Boolean(summaryMode),
     cart: cartInfo,
     vx0,
     vy0,
@@ -325,20 +327,34 @@ function makeGlowTex(inner, mid) {
   return tex;
 }
 
-function makeSpriteLabel(text, color = '#ffe59e', scaleW = 5.2, fontSize = 28) {
+function makeSpriteLabel(text, color = '#ffe59e', scaleW = 5.2, fontSize = 28, bgPill = false) {
   const c = document.createElement('canvas');
-  c.width = 360;
-  c.height = 84;
+  c.width = 720;
+  c.height = 168;
   const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
   ctx.font = `700 ${fontSize}px "Noto Sans HK", "PingFang HK", "Microsoft JhengHei", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 10;
+  if (bgPill) {
+    const m = ctx.measureText(text);
+    const pw = Math.min(340, m.width + 26);
+    const ph = fontSize + 14;
+    ctx.fillStyle = 'rgba(4, 7, 17, 0.84)';
+    ctx.beginPath();
+    ctx.roundRect(180 - pw * 0.5, 42 - ph * 0.5, pw, ph, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.shadowColor = bgPill ? 'rgba(0,0,0,0.9)' : color;
+  ctx.shadowBlur = bgPill ? 4 : 10;
   ctx.fillStyle = color;
   ctx.fillText(text, 180, 42);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
   const sp = new THREE.Sprite(mat);
   sp.scale.set(scaleW, scaleW * 0.233, 1);
@@ -362,7 +378,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   scene.background = new THREE.Color('#040711');
   scene.fog = new THREE.FogExp2('#040711', 0.0022);
 
-  const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.2, 950);
+  const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.05, 1200);
 
   const camState = {
     view: '3d',
@@ -395,17 +411,36 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   }
   scene.add(stars);
 
-  // Floor Grid
+  // Floor Grid + Fine 0.5 m Micro Grid
   const grid = new THREE.GridHelper(320, 32, 0x38bdf8, 0x132744);
   grid.position.set(110, -0.02, 0);
   grid.material.transparent = true;
   grid.material.opacity = 0.30;
   scene.add(grid);
 
+  const fineGrid = new THREE.GridHelper(14, 28, 0x38bdf8, 0x132744);
+  fineGrid.position.set(3.5, -0.015, 0);
+  fineGrid.material.transparent = true;
+  fineGrid.material.opacity = 0.30;
+  scene.add(fineGrid);
+
   const axesGroup = new THREE.Group();
   scene.add(axesGroup);
   const axisBlueMat = new THREE.MeshBasicMaterial({ color: '#60b8ff' });
   const axisTickMat = new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, opacity: 0.72 });
+
+  const disposeGroupChildren = (grp, keepMats = new Set()) => {
+    while (grp.children.length > 0) {
+      const ch = grp.children[0];
+      grp.remove(ch);
+      if (ch.geometry) ch.geometry.dispose();
+      if (ch.material) {
+        if (ch.material.map && !keepMats.has(ch.material)) ch.material.map.dispose();
+        if (!keepMats.has(ch.material)) ch.material.dispose();
+      }
+    }
+  };
+  const sharedAxisMats = new Set([axisBlueMat, axisTickMat]);
 
   const addSeg = (parent, p0, p1, r, mat) => {
     const d = new THREE.Vector3().subVectors(p1, p0);
@@ -418,33 +453,33 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     return m;
   };
 
-  let builtAxisKey = '';
-  function buildAxes(isMoonScale) {
-    const axisKey = `${isMoonScale}`;
-    if (builtAxisKey === axisKey) return;
-    builtAxisKey = axisKey;
-    while (axesGroup.children.length > 0) {
-      const ch = axesGroup.children[0];
-      axesGroup.remove(ch);
-      if (ch.geometry) ch.geometry.dispose();
-    }
+  let builtAxisTier = '';
+  function buildAxes(scaleTier) {
+    if (builtAxisTier === scaleTier) return;
+    builtAxisTier = scaleTier;
+    disposeGroupChildren(axesGroup, sharedAxisMats);
 
-    const maxX = isMoonScale ? 235 : 105;
-    const maxY = isMoonScale ? 72 : 42;
-    const stepX = isMoonScale ? 25 : 10;
-    const stepY = isMoonScale ? 15 : 5;
-    const rMain = isMoonScale ? 0.20 : 0.11;
-    const lblW = isMoonScale ? 9.5 : 5.2;
+    const isNear = scaleTier === 'near';
+    const isFar = scaleTier === 'far';
+    const maxX = isNear ? 6.5 : isFar ? 235 : 105;
+    const maxY = isNear ? 3.0 : isFar ? 72 : 42;
+    const stepX = isNear ? 0.5 : isFar ? 25 : 10;
+    const stepY = isNear ? 0.5 : isFar ? 15 : 5;
+    const rMain = isNear ? 0.014 : isFar ? 0.20 : 0.11;
+    const lblW = isNear ? 0.58 : isFar ? 9.5 : 5.2;
+    const tickHalf = isNear ? 0.05 : 0.45;
+    const negSpanX = isNear ? -0.45 : -4;
+    const negSpanY = isNear ? -0.45 : -1;
 
-    addSeg(axesGroup, new THREE.Vector3(-4, 0, 0), new THREE.Vector3(maxX, 0, 0), rMain, axisBlueMat);
-    addSeg(axesGroup, new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, maxY, 0), rMain, axisBlueMat);
+    addSeg(axesGroup, new THREE.Vector3(negSpanX, 0, 0), new THREE.Vector3(maxX, 0, 0), rMain, axisBlueMat);
+    addSeg(axesGroup, new THREE.Vector3(0, negSpanY, 0), new THREE.Vector3(0, maxY, 0), rMain, axisBlueMat);
 
     const xCone = new THREE.Mesh(new THREE.ConeGeometry(rMain * 3.2, rMain * 9.0, 12), axisBlueMat);
     xCone.position.set(maxX + rMain * 4.5, 0, 0);
     xCone.rotation.z = -Math.PI * 0.5;
     axesGroup.add(xCone);
     const xTitle = makeSpriteLabel('x / m', '#93c5fd', lblW * 1.15, 30);
-    xTitle.position.set(maxX + lblW * 0.6, 1.4, 0);
+    xTitle.position.set(maxX + lblW * 0.55, isNear ? 0.16 : 1.4, 0);
     axesGroup.add(xTitle);
 
     const yCone = new THREE.Mesh(new THREE.ConeGeometry(rMain * 3.2, rMain * 9.0, 12), axisBlueMat);
@@ -454,16 +489,18 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     yTitle.position.set(0, maxY + lblW * 0.42, 0);
     axesGroup.add(yTitle);
 
-    for (let x = stepX; x <= maxX - 5; x += stepX) {
-      addSeg(axesGroup, new THREE.Vector3(x, -0.45, 0), new THREE.Vector3(x, 0.45, 0), rMain * 0.55, axisTickMat);
-      const lbl = makeSpriteLabel(`${x}`, '#8ac2ff', lblW * 0.78, 26);
-      lbl.position.set(x, isMoonScale ? -2.4 : -1.35, 0);
+    const endX = isNear ? maxX - 0.3 : maxX - 5;
+    for (let x = stepX; x <= endX + 1e-4; x += stepX) {
+      addSeg(axesGroup, new THREE.Vector3(x, -tickHalf, 0), new THREE.Vector3(x, tickHalf, 0), rMain * 0.55, axisTickMat);
+      const lbl = makeSpriteLabel(isNear ? x.toFixed(1) : `${Math.round(x)}`, '#8ac2ff', lblW * 0.78, 26);
+      lbl.position.set(x, isNear ? -0.18 : isFar ? -2.4 : -1.35, 0);
       axesGroup.add(lbl);
     }
-    for (let y = stepY; y <= maxY - 5; y += stepY) {
-      addSeg(axesGroup, new THREE.Vector3(-0.45, y, 0), new THREE.Vector3(0.45, y, 0), rMain * 0.55, axisTickMat);
-      const lbl = makeSpriteLabel(`${y}`, '#8ac2ff', lblW * 0.78, 26);
-      lbl.position.set(isMoonScale ? -4.2 : -2.1, y, 0);
+    const endY = isNear ? maxY - 0.3 : maxY - 5;
+    for (let y = stepY; y <= endY + 1e-4; y += stepY) {
+      addSeg(axesGroup, new THREE.Vector3(-tickHalf, y, 0), new THREE.Vector3(tickHalf, y, 0), rMain * 0.55, axisTickMat);
+      const lbl = makeSpriteLabel(isNear ? y.toFixed(1) : `${Math.round(y)}`, '#8ac2ff', lblW * 0.78, 26);
+      lbl.position.set(isNear ? -0.28 : isFar ? -4.2 : -2.1, y, 0);
       axesGroup.add(lbl);
     }
   }
@@ -544,84 +581,84 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   landingRing.rotation.x = Math.PI * 0.5;
   scene.add(landingRing);
 
-  // --- 2025 DSE Q.2 Cannon Cart 3D Scene Group ---
+  // --- 2025 DSE Q.2 Cannon Cart 1:1 Metre 3D Scene Group (y = 0 = Level of Projection) ---
   const cartGroup = new THREE.Group();
   cartGroup.visible = false;
   scene.add(cartGroup);
 
-  // Static Track & Scale Ticks (0..6 m at CART_SCALE = 10 -> 0..60 units)
-  const trackMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(68, 0.36, 4.4),
-    new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.55 })
-  );
-  trackMesh.position.set(28, -0.18, 0);
-  cartGroup.add(trackMesh);
-  addSeg(cartGroup, new THREE.Vector3(-6, 0.04, 1.9), new THREE.Vector3(62, 0.04, 1.9), 0.07, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
-  addSeg(cartGroup, new THREE.Vector3(-6, 0.04, -1.9), new THREE.Vector3(62, 0.04, -1.9), 0.07, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
-  for (let xm = 0; xm <= 5.5; xm += 0.5) {
-    const x3 = xm * CART_SCALE;
-    addSeg(cartGroup, new THREE.Vector3(x3, 0.06, -2.0), new THREE.Vector3(x3, 0.06, 2.0), 0.04, axisTickMat);
-    const tl = makeSpriteLabel(`${xm.toFixed(1)}m`, '#93c5fd', 4.6, 22);
-    tl.position.set(x3, -2.9, 0);
-    cartGroup.add(tl);
-  }
-
-  // Level of Projection Dashed Horizontal Line (y = CART_LEVEL_Y)
-  const projLvlPts = [new THREE.Vector3(-5, CART_LEVEL_Y, -0.15), new THREE.Vector3(62, CART_LEVEL_Y, -0.15)];
+  // Level of Projection Dashed Horizontal Line (y = 0)
+  const projLvlPts = [new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(6.2, 0, 0)];
   const projLvlLine = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(projLvlPts),
-    new THREE.LineDashedMaterial({ color: '#60a5fa', dashSize: 0.9, gapSize: 0.55, transparent: true, opacity: 0.72 })
+    new THREE.LineDashedMaterial({ color: '#60a5fa', dashSize: 0.12, gapSize: 0.07, transparent: true, opacity: 0.75 })
   );
   projLvlLine.computeLineDistances();
   cartGroup.add(projLvlLine);
-  const projLbl = makeSpriteLabel('發射水平線 Level of projection', '#7dd3fc', 12.5, 22);
-  projLbl.position.set(7.5, CART_LEVEL_Y + 1.0, -0.15);
+  const projLbl = makeSpriteLabel('發射水平線 y=0 (P)', '#7dd3fc', 1.12, 22, true);
+  projLbl.position.set(3.25, -0.14, 0.02);
   cartGroup.add(projLbl);
 
-  // 3D Trolley + Launcher P
+  // Moving Trolley Lane Group (shifted to z = +0.42 when comparing oblique, or z = 0 solo)
+  const cartLaneGroup = new THREE.Group();
+  cartLaneGroup.position.z = Z_CART_SPLIT;
+  cartGroup.add(cartLaneGroup);
+
+  const trackMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 0.04, 0.36),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.55 })
+  );
+  trackMesh.position.set(2.8, -0.44, 0);
+  cartLaneGroup.add(trackMesh);
+  addSeg(cartLaneGroup, new THREE.Vector3(-0.6, -0.415, 0.15), new THREE.Vector3(6.2, -0.415, 0.15), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  addSeg(cartLaneGroup, new THREE.Vector3(-0.6, -0.415, -0.15), new THREE.Vector3(6.2, -0.415, -0.15), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  for (let xm = 0; xm <= 5.5; xm += 0.5) {
+    addSeg(cartLaneGroup, new THREE.Vector3(xm, -0.41, -0.17), new THREE.Vector3(xm, -0.41, 0.17), 0.004, axisTickMat);
+  }
+
+  // 3D Trolley + Launcher P (1:1 real-metre proportions, barrel mouth flush at y = 0)
   const trolleyObj = new THREE.Group();
-  cartGroup.add(trolleyObj);
+  cartLaneGroup.add(trolleyObj);
 
   const chassis = new THREE.Mesh(
-    new THREE.BoxGeometry(5.0, 1.65, 3.0),
-    new THREE.MeshStandardMaterial({ color: '#1e3a5f', roughness: 0.35, metalness: 0.65 })
+    new THREE.BoxGeometry(0.48, 0.16, 0.26),
+    new THREE.MeshStandardMaterial({ color: '#2b4f82', emissive: '#0c2344', emissiveIntensity: 0.65, roughness: 0.35, metalness: 0.45 })
   );
-  chassis.position.set(0, 1.65, 0);
+  chassis.position.set(0, -0.26, 0);
   trolleyObj.add(chassis);
   const chassisEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(5.02, 1.67, 3.02)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.484, 0.164, 0.264)),
     new THREE.LineBasicMaterial({ color: '#38bdf8' })
   );
   chassisEdges.position.copy(chassis.position);
   trolleyObj.add(chassisEdges);
 
   const launcherBarrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.46, 0.58, 2.0, 16),
+    new THREE.CylinderGeometry(0.046, 0.056, 0.18, 16),
     new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.3, metalness: 0.7 })
   );
-  launcherBarrel.position.set(0, 3.5, 0);
+  launcherBarrel.position.set(0, -0.09, 0);
   trolleyObj.add(launcherBarrel);
   const pRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.75, 0.09, 10, 24),
+    new THREE.TorusGeometry(0.072, 0.009, 10, 24),
     new THREE.MeshBasicMaterial({ color: '#34d399' })
   );
   pRing.rotation.x = Math.PI * 0.5;
-  pRing.position.set(0, CART_LEVEL_Y, 0);
+  pRing.position.set(0, 0, 0);
   trolleyObj.add(pRing);
-  const pLbl = makeSpriteLabel('裝置 P', '#fde68a', 5.2, 24);
-  pLbl.position.set(0, 2.75, 1.8);
+  const pLbl = makeSpriteLabel('裝置 P', '#fde68a', 0.48, 24);
+  pLbl.position.set(0, -0.12, 0.19);
   trolleyObj.add(pLbl);
 
   const cartWheels = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.42, 20);
-  const spokeGeo = new THREE.BoxGeometry(1.15, 0.14, 0.46);
+  const wheelGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.042, 20);
+  const spokeGeo = new THREE.BoxGeometry(0.115, 0.014, 0.046);
   const wheelMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.5 });
   const spokeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
   [
-    [-1.65, 0.68, 1.48],
-    [1.65, 0.68, 1.48],
-    [-1.65, 0.68, -1.48],
-    [1.65, 0.68, -1.48],
+    [-0.165, -0.352, 0.145],
+    [0.165, -0.352, 0.145],
+    [-0.165, -0.352, -0.145],
+    [0.165, -0.352, -0.145],
   ].forEach(([wx, wy, wz]) => {
     const wg = new THREE.Group();
     const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
@@ -637,30 +674,227 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   // Dynamic Cart Curve & Plumb Line & Sync Displacement Bars
   let cartTrajGhost = null;
   let cartTrajLive = null;
+  let obliqueTrajGhost = null;
+  let obliqueTrajLive = null;
   let lastCartCurveKey = '';
 
-  const cartBeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 20), new THREE.MeshBasicMaterial({ color: '#fff4cf' }));
-  cartGroup.add(cartBeadMesh);
+  const cartBeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.058, 20, 20), new THREE.MeshBasicMaterial({ color: '#fff4cf' }));
+  cartLaneGroup.add(cartBeadMesh);
   const cartBeadHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: goldBokeh, color: '#fbbf24', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  cartBeadHalo.scale.set(3.4, 3.4, 1);
-  cartGroup.add(cartBeadHalo);
+  cartBeadHalo.scale.set(0.34, 0.34, 1);
+  cartLaneGroup.add(cartBeadHalo);
 
-  const plumbGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, CART_LEVEL_Y, 0), new THREE.Vector3(0, CART_LEVEL_Y + 5, 0)]);
-  const plumbMat = new THREE.LineDashedMaterial({ color: '#34d399', dashSize: 0.45, gapSize: 0.25 });
+  const plumbGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.015), new THREE.Vector3(0, 0.5, 0.015)]);
+  const plumbMat = new THREE.LineDashedMaterial({ color: '#34d399', dashSize: 0.05, gapSize: 0.03 });
   const plumbLine = new THREE.Line(plumbGeo, plumbMat);
-  cartGroup.add(plumbLine);
+  cartLaneGroup.add(plumbLine);
 
   const syncBarsGroup = new THREE.Group();
-  cartGroup.add(syncBarsGroup);
+  cartLaneGroup.add(syncBarsGroup);
 
   const cartLandRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.9, 0.11, 10, 24),
-    new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+    new THREE.TorusGeometry(0.085, 0.011, 10, 24),
+    new THREE.MeshBasicMaterial({ color: '#34d399' })
   );
   cartLandRing.rotation.x = Math.PI * 0.5;
-  cartGroup.add(cartLandRing);
+  cartLaneGroup.add(cartLandRing);
+
+  // Side-by-side Stationary Oblique Platform (z = Z_OBLIQUE = -0.42, level y = 0)
+  const obliqueGroup = new THREE.Group();
+  obliqueGroup.position.z = Z_OBLIQUE;
+  cartGroup.add(obliqueGroup);
+
+  const obPedestal = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.40, 0.24),
+    new THREE.MeshStandardMaterial({ color: '#1a426e', emissive: '#0b223d', emissiveIntensity: 0.6, roughness: 0.38, metalness: 0.45 })
+  );
+  obPedestal.position.set(0, -0.22, 0);
+  obliqueGroup.add(obPedestal);
+  const obPedEdges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.324, 0.404, 0.244)),
+    new THREE.LineBasicMaterial({ color: '#38bdf8' })
+  );
+  obPedEdges.position.copy(obPedestal.position);
+  obliqueGroup.add(obPedEdges);
+
+  const obBarrelPivot = new THREE.Group();
+  obliqueGroup.add(obBarrelPivot);
+  const obBarrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.042, 0.056, 0.26, 16),
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.7 })
+  );
+  obBarrel.position.set(0, 0.06, 0);
+  obBarrelPivot.add(obBarrel);
+
+  let obLbl = null;
+  let lastObLblKey = '';
+
+  const obliqueBeadMesh = new THREE.Mesh(new THREE.SphereGeometry(0.056, 20, 20), new THREE.MeshBasicMaterial({ color: '#bae6fd' }));
+  obliqueGroup.add(obliqueBeadMesh);
+  const obliqueBeadHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: cyanBokeh, color: '#38bdf8', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  obliqueBeadHalo.scale.set(0.34, 0.34, 1);
+  obliqueGroup.add(obliqueBeadHalo);
+
+  const obliqueLandRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.085, 0.011, 10, 24),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+  );
+  obliqueLandRing.rotation.x = Math.PI * 0.5;
+  obliqueGroup.add(obliqueLandRing);
+
+  const syncBeamMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008, 0.008, Z_CART_SPLIT - Z_OBLIQUE, 8),
+    new THREE.MeshBasicMaterial({ color: '#6ee7b7', transparent: true, opacity: 0.85 })
+  );
+  syncBeamMesh.rotation.x = Math.PI * 0.5;
+  cartGroup.add(syncBeamMesh);
+
+  // 0.25s Stroboscopic Afterimages Group
+  const strobeGroup = new THREE.Group();
+  cartGroup.add(strobeGroup);
+  let lastStrobeKey = '';
+  let currentStrobeCount = 0;
+
+  // --- 🔭 Unified 1:1 Global 3-Scale Summary Scene Group ---
+  const summaryGroup = new THREE.Group();
+  summaryGroup.visible = false;
+  scene.add(summaryGroup);
+
+  const sumNearGrp = new THREE.Group();
+  const sumMidGrp = new THREE.Group();
+  const sumFarGrp = new THREE.Group();
+  summaryGroup.add(sumNearGrp, sumMidGrp, sumFarGrp);
+  const sumMidMats = [];
+  const sumFarMats = [];
+
+  let sumCartBead = null;
+  let sumHorizBall = null;
+  let sumHorizDrop = null;
+  let sumWallBall = null;
+  let sumMoonBall = null;
+  let sumMoonHalo = null;
+  let summaryBuilt = false;
+
+  function trackFadeMat(list, mat, baseOp = 1.0) {
+    mat.transparent = true;
+    mat.userData.baseOpacity = baseOp;
+    list.push(mat);
+    return mat;
+  }
+
+  function buildSummaryScene() {
+    if (summaryBuilt) return;
+    summaryBuilt = true;
+
+    // 1. Near (0 - 2.04 m): 2025 DSE Cannon Cart
+    const tCart = (2 * 5.0) / EARTH_G;
+    const cCurve = new ExactProjectileCurve(2.0, 5.0, 0, EARTH_G, tCart, 0.25, 1, 0);
+    sumNearGrp.add(new THREE.Mesh(new THREE.TubeGeometry(cCurve, 64, 0.018, 8, false), new THREE.MeshBasicMaterial({ color: '#ffd978' })));
+    const miniTrolley = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.16, 0.26),
+      new THREE.MeshStandardMaterial({ color: '#2b4f82', emissive: '#102a4e', emissiveIntensity: 0.75, roughness: 0.35, metalness: 0.45 })
+    );
+    miniTrolley.position.set(1.02, -0.26, 0.25);
+    sumNearGrp.add(miniTrolley);
+    const miniTrolleyEdge = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.484, 0.164, 0.264)),
+      new THREE.LineBasicMaterial({ color: '#38bdf8' })
+    );
+    miniTrolleyEdge.position.copy(miniTrolley.position);
+    sumNearGrp.add(miniTrolleyEdge);
+    for (let ts = 0.25; ts <= 1.01; ts += 0.25) {
+      const gx = 2.0 * ts;
+      const gy = Math.max(0, 5.0 * ts - 0.5 * EARTH_G * ts * ts);
+      const sd = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.62 }));
+      sd.position.set(gx, gy, 0.25);
+      sumNearGrp.add(sd);
+    }
+    sumCartBead = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), new THREE.MeshBasicMaterial({ color: '#fff4cf' }));
+    sumNearGrp.add(sumCartBead);
+    const lblCart = makeSpriteLabel('🚗 炮彈飛車 R=2.04m', '#fde68a', 1.25, 22, true);
+    lblCart.position.set(1.15, 1.52, 0.3);
+    sumNearGrp.add(lblCart);
+
+    // 2. Mid-Upper (0 - 30.4 m): Cliff Horizontal (u=18, theta=0, h0=14)
+    const sumCliff = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 14, 2.8),
+      trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#1e3a5f', opacity: 0.55 }), 0.55)
+    );
+    sumCliff.position.set(-1.6, 7.0, 0);
+    sumMidGrp.add(sumCliff);
+    const sumCliffWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(2.8, 14, 2.8)),
+      trackFadeMat(sumMidMats, new THREE.LineBasicMaterial({ color: '#60a5fa', opacity: 1.0 }), 1.0)
+    );
+    sumCliffWire.position.copy(sumCliff.position);
+    sumMidGrp.add(sumCliffWire);
+
+    const tHoriz = Math.sqrt((2 * 14) / EARTH_G);
+    const hCurve = new ExactProjectileCurve(18, 0, 14, EARTH_G, tHoriz, 0, 1, 0);
+    sumMidGrp.add(new THREE.Mesh(new THREE.TubeGeometry(hCurve, 84, 0.15, 8, false), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 1.0)));
+    sumHorizBall = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 18), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#bae6fd' }), 1.0));
+    sumMidGrp.add(sumHorizBall);
+    sumHorizDrop = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 1.0));
+    sumMidGrp.add(sumHorizDrop);
+    const hRing = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.11, 10, 28), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 1.0));
+    hRing.rotation.x = Math.PI * 0.5;
+    hRing.position.set(18 * tHoriz, 0.05, 0);
+    sumMidGrp.add(hRing);
+    const lblHoriz = makeSpriteLabel('🏔️ 高台平拋 R=30.4m', '#7dd3fc', 12.5, 24, true);
+    lblHoriz.material.userData.baseOpacity = 1.0;
+    sumMidMats.push(lblHoriz.material);
+    lblHoriz.position.set(14.5, 13.8, 0.3);
+    sumMidGrp.add(lblHoriz);
+
+    // 3. Mid-Lower (0 - 56.3 m): Wall Clearance (u=23.5, theta=45, wallX=24, wallH=9.5)
+    const vW = 23.5 * Math.SQRT1_2;
+    const tWall = (2 * vW) / EARTH_G;
+    const wCurve = new ExactProjectileCurve(vW, vW, 0, EARTH_G, tWall, 0, 1, 0);
+    sumMidGrp.add(new THREE.Mesh(new THREE.TubeGeometry(wCurve, 96, 0.17, 8, false), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#ffd978' }), 1.0)));
+    const sumWall = new THREE.Mesh(new THREE.BoxGeometry(0.85, 9.5, 4.8), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#34d399', opacity: 0.28 }), 0.28));
+    sumWall.position.set(24, 4.75, 0);
+    sumMidGrp.add(sumWall);
+    const sumWallEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.85, 9.5, 4.8)), trackFadeMat(sumMidMats, new THREE.LineBasicMaterial({ color: '#34d399' }), 1.0));
+    sumWallEdge.position.copy(sumWall.position);
+    sumMidGrp.add(sumWallEdge);
+    sumWallBall = new THREE.Mesh(new THREE.SphereGeometry(0.65, 20, 20), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fff4cf' }), 1.0));
+    sumMidGrp.add(sumWallBall);
+    const wRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 10, 28), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fbbf24' }), 1.0));
+    wRing.rotation.x = Math.PI * 0.5;
+    wRing.position.set(vW * tWall, 0.05, 0);
+    sumMidGrp.add(wRing);
+    const lblWall = makeSpriteLabel('🧱 跨越高牆 R=56.3m', '#fde68a', 13.5, 24, true);
+    lblWall.material.userData.baseOpacity = 1.0;
+    sumMidMats.push(lblWall.material);
+    lblWall.position.set(28.5, 17.5, 0.3);
+    sumMidGrp.add(lblWall);
+
+    // 4. Far (0 - 200 m): Moon Gravity (u=18, theta=45, g=1.62)
+    const vM = 18 * Math.SQRT1_2;
+    const tMoon = (2 * vM) / MOON_G;
+    const mCurve = new ExactProjectileCurve(vM, vM, 0, MOON_G, tMoon, -0.4, 1, 0);
+    sumFarGrp.add(new THREE.Mesh(new THREE.TubeGeometry(mCurve, 120, 0.26, 8, false), trackFadeMat(sumFarMats, new THREE.MeshBasicMaterial({ color: '#60d5ff' }), 1.0)));
+    sumMoonBall = new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 20), trackFadeMat(sumFarMats, new THREE.MeshBasicMaterial({ color: '#dbeafe' }), 1.0));
+    sumFarGrp.add(sumMoonBall);
+    sumMoonHalo = new THREE.Sprite(
+      trackFadeMat(sumFarMats, new THREE.SpriteMaterial({ map: cyanBokeh, color: '#38bdf8', opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), 0.9)
+    );
+    sumMoonHalo.scale.set(5.2, 5.2, 1);
+    sumFarGrp.add(sumMoonHalo);
+    const mRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.24, 10, 32), trackFadeMat(sumFarMats, new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 1.0));
+    mRing.rotation.x = Math.PI * 0.5;
+    mRing.position.set(vM * tMoon, 0.06, -0.4);
+    sumFarGrp.add(mRing);
+    const lblMoon = makeSpriteLabel('🌙 月球 R=200m (6.06×)', '#7dd3fc', 26.0, 26, true);
+    lblMoon.material.userData.baseOpacity = 1.0;
+    sumFarMats.push(lblMoon.material);
+    lblMoon.position.set(100, 55.5, -0.3);
+    sumFarGrp.add(lblMoon);
+  }
 
   // Realistic 3D Planetary Lighting & Earth/Moon
   const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.75);
@@ -676,13 +910,13 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   scene.add(planetsGroup);
 
   const earthObj = createEarthGroup(11.5);
-  const earthTitle = makeSpriteLabel('🌍 地球 g=9.81 m s⁻²', '#fde68a', 18, 28);
+  const earthTitle = makeSpriteLabel('🌍 地球 g=9.81 m s⁻²', '#fde68a', 26, 28, true);
   earthTitle.position.set(0, 14.5, 0);
   earthObj.group.add(earthTitle);
   planetsGroup.add(earthObj.group);
 
   const moonObj = createMoonGroup(15.0);
-  const moonTitle = makeSpriteLabel('🌕 月球 g=1.62 m s⁻²', '#93c5fd', 20, 28);
+  const moonTitle = makeSpriteLabel('🌕 月球 g=1.62 m s⁻²', '#93c5fd', 28, 28, true);
   moonTitle.position.set(0, 18.5, 0);
   moonObj.group.add(moonTitle);
   planetsGroup.add(moonObj.group);
@@ -738,30 +972,49 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   canvasEl.addEventListener('pointercancel', endDrag);
   canvasEl.addEventListener('wheel', (e) => {
     e.preventDefault();
-    camState.dist = clamp(camState.dist + e.deltaY * 0.045, 14, 340);
+    camState.dist = clamp(camState.dist + e.deltaY * Math.max(0.004, camState.dist * 0.0012), 2.2, 340);
     onInteract?.();
   }, { passive: false });
 
   let lastCurveKey = '';
 
   function rebuildCurves(state, m) {
+    if (state.summaryMode) {
+      buildSummaryScene();
+      return;
+    }
     if (state.cartMode) {
       const ck = `${m.cart.vx0.toFixed(2)}_${m.cart.vy0.toFixed(2)}`;
       if (ck !== lastCartCurveKey) {
         lastCartCurveKey = ck;
-        if (cartTrajGhost) { cartGroup.remove(cartTrajGhost); cartTrajGhost.geometry.dispose(); }
-        if (cartTrajLive) { cartGroup.remove(cartTrajLive); cartTrajLive.geometry.dispose(); }
-        const cartCurve = new ExactProjectileCurve(m.vx0, m.vy0, 0, EARTH_G, m.tFlight, 0, CART_SCALE, CART_LEVEL_Y);
+        if (cartTrajGhost) { cartLaneGroup.remove(cartTrajGhost); cartTrajGhost.geometry.dispose(); }
+        if (cartTrajLive) { cartLaneGroup.remove(cartTrajLive); cartTrajLive.geometry.dispose(); }
+        if (obliqueTrajGhost) { obliqueGroup.remove(obliqueTrajGhost); obliqueTrajGhost.geometry.dispose(); }
+        if (obliqueTrajLive) { obliqueGroup.remove(obliqueTrajLive); obliqueTrajLive.geometry.dispose(); }
+
+        const cartCurve = new ExactProjectileCurve(m.vx0, m.vy0, 0, EARTH_G, m.tFlight, 0, 1, 0);
         cartTrajGhost = new THREE.Mesh(
-          new THREE.TubeGeometry(cartCurve, 84, 0.09, 8, false),
+          new THREE.TubeGeometry(cartCurve, 84, 0.009, 8, false),
           new THREE.MeshBasicMaterial({ color: '#60a5fa', transparent: true, opacity: 0.30 })
         );
-        cartGroup.add(cartTrajGhost);
+        cartLaneGroup.add(cartTrajGhost);
         cartTrajLive = new THREE.Mesh(
-          new THREE.TubeGeometry(cartCurve, 84, 0.18, 8, false),
+          new THREE.TubeGeometry(cartCurve, 84, 0.017, 8, false),
           trajCoreMat
         );
-        cartGroup.add(cartTrajLive);
+        cartLaneGroup.add(cartTrajLive);
+
+        const obCurve = new ExactProjectileCurve(m.vx0, m.vy0, 0, EARTH_G, m.tFlight, 0, 1, 0);
+        obliqueTrajGhost = new THREE.Mesh(
+          new THREE.TubeGeometry(obCurve, 84, 0.009, 8, false),
+          new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.28 })
+        );
+        obliqueGroup.add(obliqueTrajGhost);
+        obliqueTrajLive = new THREE.Mesh(
+          new THREE.TubeGeometry(obCurve, 84, 0.016, 8, false),
+          new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+        );
+        obliqueGroup.add(obliqueTrajLive);
       }
       return;
     }
@@ -973,122 +1226,267 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     camState.pitch = clamp(pitch, -0.1, 1.32);
   }
 
+  const SMOOTH = (x) => {
+    const t = clamp01(x);
+    return t * t * (3 - 2 * t);
+  };
+
+  function evalSummaryPose(phase, focus) {
+    let p = 0;
+    if (focus === 'near') p = 0.0;
+    else if (focus === 'mid') p = 0.5;
+    else if (focus === 'far') p = 1.0;
+    else {
+      if (phase <= 0.14) p = 0.0;
+      else if (phase <= 0.44) p = 0.5 * SMOOTH((phase - 0.14) / 0.30);
+      else if (phase <= 0.58) p = 0.5;
+      else if (phase <= 0.88) p = 0.5 + 0.5 * SMOOTH((phase - 0.58) / 0.30);
+      else p = 1.0;
+    }
+
+    const kNear = { tx: 1.15, ty: 0.58, dist: 4.8, yaw: -0.34, pitch: 0.20 };
+    const kMid = { tx: 27.5, ty: 14.5, dist: 64.0, yaw: -0.28, pitch: 0.18 };
+    const kFar = { tx: 100.0, ty: 44.0, dist: 244.0, yaw: -0.24, pitch: 0.16 };
+
+    const a = p <= 0.5 ? kNear : kMid;
+    const b = p <= 0.5 ? kMid : kFar;
+    const u = p <= 0.5 ? p * 2.0 : (p - 0.5) * 2.0;
+
+    return {
+      tx: THREE.MathUtils.lerp(a.tx, b.tx, u),
+      ty: THREE.MathUtils.lerp(a.ty, b.ty, u),
+      dist: a.dist * Math.pow(b.dist / a.dist, u),
+      yaw: THREE.MathUtils.lerp(a.yaw, b.yaw, u),
+      pitch: THREE.MathUtils.lerp(a.pitch, b.pitch, u),
+    };
+  }
+
   function render(state, pinsList, instantCam = false) {
     const m = computeMetrics(state);
-    const inCart = m.cartMode;
+    const inSummary = m.summaryMode;
+    const inCart = !inSummary && m.cartMode;
 
-    axesGroup.visible = !inCart;
-    compGroup.visible = !inCart;
+    axesGroup.visible = true;
+    compGroup.visible = !inCart && !inSummary;
     cartGroup.visible = inCart;
-    if (trajCoreMesh) trajCoreMesh.visible = !inCart;
-    if (trajHaloMesh) trajHaloMesh.visible = !inCart;
-    if (ghostTrailMesh) ghostTrailMesh.visible = !inCart;
-    ballMesh.visible = !inCart;
-    ballHalo.visible = !inCart;
-    cliffMesh.visible = !inCart && state.h0 > 0.2;
+    summaryGroup.visible = inSummary;
+    if (trajCoreMesh) trajCoreMesh.visible = !inCart && !inSummary;
+    if (trajHaloMesh) trajHaloMesh.visible = !inCart && !inSummary;
+    if (ghostTrailMesh) ghostTrailMesh.visible = !inCart && !inSummary;
+    ballMesh.visible = !inCart && !inSummary;
+    ballHalo.visible = !inCart && !inSummary;
+    cliffMesh.visible = !inCart && !inSummary && state.h0 > 0.2;
     cliffWire.visible = cliffMesh.visible;
-    wallGroup.visible = !inCart && Boolean(state.wall);
-    landingRing.visible = !inCart && !m.hitWallAtWall && !m.isVertical;
-    planetsGroup.visible = !inCart && Boolean(state.compareMoon);
+    wallGroup.visible = !inCart && !inSummary && Boolean(state.wall);
+    landingRing.visible = !inCart && !inSummary && !m.hitWallAtWall && !m.isVertical;
+    planetsGroup.visible = (!inCart && !inSummary && Boolean(state.compareMoon)) || inSummary;
+    moonBallMesh.visible = !inCart && !inSummary && Boolean(state.compareMoon);
+    moonBallHalo.visible = moonBallMesh.visible;
 
-    if (!inCart) {
-      buildAxes(Boolean(state.compareMoon));
-    }
-    rebuildCurves(state, m);
-
-    const showMaths = !inCart && (state.lens === 'maths' || state.lens === 'fusion');
-    const showPhys = inCart || state.lens === 'physics' || state.lens === 'fusion';
+    const showMaths = !inCart && !inSummary && (state.lens === 'maths' || state.lens === 'fusion');
+    const showPhys = !inSummary && (inCart || state.lens === 'physics' || state.lens === 'fusion');
     mathsGroup.visible = showMaths;
     physicsGroup.visible = showPhys;
 
-    if (inCart) {
-      // Update 2025 DSE Q.2 Cannon Cart 3D visual
+    rebuildCurves(state, m);
+
+    if (inSummary) {
+      const sumT = Math.max(0, state.t);
+      const tC = Math.min(sumT % 1.8, (2 * 5.0) / EARTH_G);
+      if (sumCartBead) sumCartBead.position.set(2.0 * tC, Math.max(0, 5.0 * tC - 0.5 * EARTH_G * tC * tC), 0.25);
+      const tH = Math.min(sumT % 2.4, Math.sqrt((2 * 14) / EARTH_G));
+      if (sumHorizBall) sumHorizBall.position.set(18 * tH, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), 0);
+      if (sumHorizDrop) sumHorizDrop.position.set(0, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), -0.1);
+      const vW = 23.5 * Math.SQRT1_2;
+      const tW = Math.min(sumT % 4.2, (2 * vW) / EARTH_G);
+      if (sumWallBall) sumWallBall.position.set(vW * tW, Math.max(0, vW * tW - 0.5 * EARTH_G * tW * tW), 0);
+      const vM = 18 * Math.SQRT1_2;
+      const tM = clamp(sumT, 0, (2 * vM) / MOON_G);
+      if (sumMoonBall) sumMoonBall.position.set(vM * tM, Math.max(0, vM * tM - 0.5 * MOON_G * tM * tM), -0.4);
+      if (sumMoonHalo && sumMoonBall) sumMoonHalo.position.copy(sumMoonBall.position);
+
+      earthObj.group.position.set(44, 28, -28);
+      moonObj.group.position.set(142, 42, -36);
+      earthObj.surface.rotation.y = 0.5 + state.t * 0.10;
+      earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
+      moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
+
+      if (camState.view !== 'custom') {
+        const pose = evalSummaryPose(state.summaryPhase ?? 0, state.summaryFocus || 'auto');
+        const aspScale = Math.max(1, 1.35 / Math.max(0.55, camera.aspect));
+        camState.target.set(pose.tx, pose.ty, 0);
+        camState.dist = clamp(pose.dist * aspScale, 2.8, 340);
+        camState.yaw = pose.yaw;
+        camState.pitch = pose.pitch;
+      }
+    } else if (inCart) {
+      // Update 2025 DSE Q.2 Cannon Cart 1:1 Metre Visual + Oblique Equivalence + 0.25s Afterimages
       const frac = clamp01(m.cur.t / Math.max(0.05, m.tStop));
+      const activeCartZ = state.cartCompareOblique ? Z_CART_SPLIT : 0;
+      cartLaneGroup.position.z = activeCartZ;
+
       if (cartTrajLive) {
         const idxTotal = cartTrajLive.geometry.index ? cartTrajLive.geometry.index.count : cartTrajLive.geometry.attributes.position.count;
         cartTrajLive.geometry.setDrawRange(0, Math.floor(idxTotal * frac));
       }
-      const bx3 = m.cur.x * CART_SCALE;
-      const by3 = CART_LEVEL_Y + m.cur.y * CART_SCALE;
-      const cx3 = m.cart.x * CART_SCALE;
 
-      trolleyObj.position.set(cx3, 0, 0);
+      const bx = m.cur.x;
+      const by = m.cur.y;
+      const cx = m.cart.x;
+
+      trolleyObj.position.set(cx, 0, 0);
       cartWheels.forEach((w) => {
-        w.rotation.z = -cx3 / 0.68;
+        w.rotation.z = -cx / 0.068;
       });
-      cartBeadMesh.position.set(bx3, by3, 0);
-      cartBeadHalo.position.set(bx3, by3, 0);
+      cartBeadMesh.position.set(bx, by, 0);
+      cartBeadHalo.position.set(bx, by, 0);
 
-      // Live vertical alignment plumb line between airborne bead & level of projection
-      plumbGeo.setFromPoints([new THREE.Vector3(bx3, CART_LEVEL_Y, 0.14), new THREE.Vector3(bx3, Math.max(CART_LEVEL_Y + 0.15, by3), 0.14)]);
+      // Live vertical alignment plumb line between airborne bead & y = 0 Level of Projection
+      plumbGeo.setFromPoints([new THREE.Vector3(bx, 0, 0.015), new THREE.Vector3(bx, Math.max(0.02, by), 0.015)]);
       plumbLine.computeLineDistances();
-      const isAligned = Math.abs(m.cart.dxCur) < 0.03;
+      const isAligned = Math.abs(m.cart.dxCur) < 0.025;
       plumbMat.color.set(isAligned ? '#34d399' : '#fb7185');
       pRing.material.color.set(isAligned ? '#34d399' : '#fbbf24');
 
       // Dual Live Horizontal Displacement Bars (Bead sx vs Cart P sx)
-      while (syncBarsGroup.children.length > 0) {
-        const ch = syncBarsGroup.children[0];
-        syncBarsGroup.remove(ch);
-        if (ch.geometry) ch.geometry.dispose();
-        if (ch.material) ch.material.dispose();
+      disposeGroupChildren(syncBarsGroup);
+      if (bx > 0.02) {
+        addSeg(syncBarsGroup, new THREE.Vector3(0, -0.50, 0.02), new THREE.Vector3(bx, -0.50, 0.02), 0.011, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
       }
-      if (bx3 > 0.2) {
-        addSeg(syncBarsGroup, new THREE.Vector3(0, -0.85, 0.2), new THREE.Vector3(bx3, -0.85, 0.2), 0.11, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+      if (cx > 0.02) {
+        addSeg(syncBarsGroup, new THREE.Vector3(0, -0.58, 0.02), new THREE.Vector3(cx, -0.58, 0.02), 0.011, new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
       }
-      if (cx3 > 0.2) {
-        addSeg(syncBarsGroup, new THREE.Vector3(0, -1.65, 0.2), new THREE.Vector3(cx3, -1.65, 0.2), 0.11, new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+      if (!isAligned && Math.abs(bx - cx) > 0.02) {
+        addSeg(syncBarsGroup, new THREE.Vector3(cx, -0.04, 0.02), new THREE.Vector3(bx, -0.04, 0.02), 0.012, new THREE.MeshBasicMaterial({ color: '#fb7185' }));
       }
-      if (!isAligned && Math.abs(bx3 - cx3) > 0.2) {
-        addSeg(syncBarsGroup, new THREE.Vector3(cx3, CART_LEVEL_Y - 0.35, 0.2), new THREE.Vector3(bx3, CART_LEVEL_Y - 0.35, 0.2), 0.12, new THREE.MeshBasicMaterial({ color: '#fb7185' }));
+      cartLandRing.position.set(m.range, 0.005, 0);
+
+      // Side-by-side Stationary Oblique Platform Visuals
+      obliqueGroup.visible = Boolean(state.cartCompareOblique);
+      syncBeamMesh.visible = Boolean(state.cartCompareOblique);
+      if (state.cartCompareOblique) {
+        obBarrelPivot.rotation.z = Math.atan2(m.vy0, m.vx0) - Math.PI * 0.5;
+        const obKey = `${m.u.toFixed(2)}_${Math.round(m.theta)}`;
+        if (obKey !== lastObLblKey) {
+          lastObLblKey = obKey;
+          if (obLbl) {
+            obliqueGroup.remove(obLbl);
+            if (obLbl.material?.map) obLbl.material.map.dispose();
+            if (obLbl.material) obLbl.material.dispose();
+          }
+          obLbl = makeSpriteLabel(`高台 u=${fmtSig(m.u)}, θ=${Math.round(m.theta)}°`, '#7dd3fc', 1.15, 22);
+          obLbl.position.set(0.1, -0.24, -0.22);
+          obliqueGroup.add(obLbl);
+        }
+        if (obliqueTrajLive) {
+          const idxOb = obliqueTrajLive.geometry.index ? obliqueTrajLive.geometry.index.count : obliqueTrajLive.geometry.attributes.position.count;
+          obliqueTrajLive.geometry.setDrawRange(0, Math.floor(idxOb * frac));
+        }
+        obliqueBeadMesh.position.set(bx, by, 0);
+        obliqueBeadHalo.position.set(bx, by, 0);
+        obliqueLandRing.position.set(m.range, 0.005, 0);
+        syncBeamMesh.position.set(bx, by, (Z_CART_SPLIT + Z_OBLIQUE) * 0.5);
       }
 
-      cartLandRing.position.set(m.range * CART_SCALE, CART_LEVEL_Y + 0.05, 0);
+      // 0.25s Stroboscopic Afterimages
+      const strobeCount = state.cartStrobe ? Math.floor((Math.min(m.cur.t, m.tFlight) + 1e-4) / 0.25) : 0;
+      currentStrobeCount = strobeCount;
+      const strobeKey = `${Boolean(state.cartStrobe)}_${Boolean(state.cartCompareOblique)}_${strobeCount}_${m.vx0.toFixed(2)}_${m.vy0.toFixed(2)}_${m.cart.accel.toFixed(1)}`;
+      if (strobeKey !== lastStrobeKey) {
+        lastStrobeKey = strobeKey;
+        disposeGroupChildren(strobeGroup);
+        const evalCartXAt = (tt) => {
+          if (m.cart.accel < -1e-4) {
+            const tb = Math.min(tt, -m.vx0 / m.cart.accel);
+            return m.vx0 * tb + 0.5 * m.cart.accel * tb * tb;
+          }
+          return m.vx0 * tt + 0.5 * m.cart.accel * tt * tt;
+        };
+        for (let i = 1; i <= strobeCount; i++) {
+          const ts = i * 0.25;
+          const gx = m.vx0 * ts;
+          const gy = Math.max(0, m.vy0 * ts - 0.5 * EARTH_G * ts * ts);
+          const ghostMat = new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.52 });
+          const ghostSphere = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), ghostMat);
+          ghostSphere.position.set(gx, gy, activeCartZ);
+          strobeGroup.add(ghostSphere);
 
-      // Physics Vector Arrows on Bead (scaled nicely for CART_SCALE=10 scene)
-      const vScale = 0.85;
-      const origin = new THREE.Vector3(bx3, by3, 0.15);
+          if (gy > 0.02) {
+            addSeg(strobeGroup, new THREE.Vector3(gx, 0, activeCartZ), new THREE.Vector3(gx, gy, activeCartZ), 0.005, new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.36 }));
+          }
+          const baseDot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.72 }));
+          baseDot.position.set(gx, 0, activeCartZ);
+          strobeGroup.add(baseDot);
+
+          const tLbl = makeSpriteLabel(`${ts.toFixed(2)}s`, '#fde68a', 0.44, 22, true);
+          tLbl.position.set(gx, gy + 0.17, activeCartZ);
+          strobeGroup.add(tLbl);
+
+          const cGhost = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(0.46, 0.14, 0.24)),
+            new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.34 })
+          );
+          cGhost.position.set(evalCartXAt(ts), -0.26, activeCartZ);
+          strobeGroup.add(cGhost);
+
+          if (state.cartCompareOblique) {
+            const obGhost = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 14), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.48 }));
+            obGhost.position.set(gx, gy, Z_OBLIQUE);
+            strobeGroup.add(obGhost);
+            addSeg(strobeGroup, new THREE.Vector3(gx, gy, activeCartZ), new THREE.Vector3(gx, gy, Z_OBLIQUE), 0.004, new THREE.MeshBasicMaterial({ color: '#6ee7b7', transparent: true, opacity: 0.34 }));
+          }
+        }
+      }
+
+      // Physics Vector Arrows on Bead (scaled nicely for 1:1 metre world)
+      const vScale = 0.085;
+      const origin = new THREE.Vector3(bx, by, activeCartZ + 0.015);
       arrowVx.visible = m.cur.vx > 0.05;
       if (arrowVx.visible) {
         arrowVx.position.copy(origin);
         arrowVx.setDirection(new THREE.Vector3(1, 0, 0));
-        arrowVx.setLength(Math.max(1.0, m.cur.vx * vScale), 0.65, 0.38);
+        arrowVx.setLength(Math.max(0.10, m.cur.vx * vScale), 0.065, 0.038);
       }
       const vyAbs = Math.abs(m.cur.vy);
       arrowVy.visible = vyAbs > 0.1;
       if (arrowVy.visible) {
         arrowVy.position.copy(origin);
         arrowVy.setDirection(new THREE.Vector3(0, m.cur.vy >= 0 ? 1 : -1, 0));
-        arrowVy.setLength(Math.max(0.8, vyAbs * vScale), 0.65, 0.38);
+        arrowVy.setLength(Math.max(0.08, vyAbs * vScale), 0.065, 0.038);
       }
       arrowVnet.visible = m.cur.speed > 0.1;
       if (arrowVnet.visible) {
         arrowVnet.position.copy(origin);
         arrowVnet.setDirection(new THREE.Vector3(m.cur.vx, m.cur.vy, 0).normalize());
-        arrowVnet.setLength(Math.max(1.0, m.cur.speed * vScale), 0.75, 0.42);
+        arrowVnet.setLength(Math.max(0.10, m.cur.speed * vScale), 0.075, 0.042);
       }
       arrowG.position.copy(origin);
-      arrowG.setLength(2.6, 0.58, 0.35);
+      arrowG.setLength(0.24, 0.058, 0.035);
 
-      // Dual Reference Frame Camera
+      // Dual Reference Frame Camera (1:1 real metres)
       if (state.cartFrame === 'trolley') {
-        camState.target.set(cx3, CART_LEVEL_Y + m.k * CART_SCALE * 0.48, 0);
+        camState.target.set(cx, m.k * 0.48, activeCartZ * 0.5);
         const asp = Math.max(0.45, camera.aspect);
-        const fitH = (Math.max(20, m.k * CART_SCALE + 10) * 1.38) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
-        const fitW = 24 / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
-        camState.dist = clamp(Math.max(fitH, fitW, 24), 22, 60);
+        const fitH = (Math.max(1.8, m.k + 0.9) * 1.48) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
+        const fitW = 2.4 / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+        camState.dist = clamp(Math.max(fitH, fitW, 2.5), 2.4, 7.5);
         camState.yaw = 0;
-        camState.pitch = 0.05;
+        camState.pitch = 0.06;
+      } else if (camState.view === 'follow') {
+        camState.target.set(bx, Math.max(0.45, by), 0);
+        camState.dist = 2.6;
       } else if (camState.view !== 'custom') {
-        const maxX3 = Math.max(26, Math.max(m.range, m.cart.endX) * CART_SCALE + 6);
-        const maxY3 = Math.max(20, CART_LEVEL_Y + m.k * CART_SCALE + 4);
+        const maxX = Math.max(2.6, Math.max(m.range, m.cart.endX) + 0.65);
+        const maxY = Math.max(1.8, m.k + 0.65);
         const asp = Math.max(0.45, camera.aspect);
-        camState.target.set(maxX3 * 0.48, maxY3 * 0.50, 0);
-        const fitW = (maxX3 * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
-        const fitH = (maxY3 * 1.48) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
-        camState.dist = clamp(Math.max(fitW, fitH, 28), 24, 140);
+        const shiftLeft = asp >= 1.15 ? 0.20 : 0.45;
+        camState.target.set(maxX * shiftLeft, maxY * 0.54, 0);
+        const fitW = (maxX * 1.48) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+        const fitH = (maxY * 1.72) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
+        camState.dist = clamp(Math.max(fitW, fitH, 3.8), 3.4, 12.0);
       }
     } else {
+      currentStrobeCount = 0;
       // Standard Projectile Mode
       const frac = clamp01(m.cur.t / Math.max(0.05, m.tStop));
       if (trajCoreMesh && trajHaloMesh) {
@@ -1240,6 +1638,46 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     const blend = instantCam || (inCart && state.cartFrame === 'trolley') ? 1.0 : 0.16;
     camState.curPos.lerp(tgtPos, blend);
     camState.curLook.lerp(camState.target, blend);
+    const liveDist = camState.curPos.distanceTo(camState.curLook);
+    const aspScale = inSummary ? Math.max(1, 1.35 / Math.max(0.55, camera.aspect)) : 1;
+    const refDist = liveDist / aspScale;
+
+    if (inSummary) {
+      const midFade = clamp((refDist - 8) / 14, 0, 1);
+      sumMidGrp.visible = midFade > 0.02;
+      sumMidMats.forEach((mt) => { mt.opacity = (mt.userData.baseOpacity ?? 1) * midFade; });
+
+      const farFade = clamp((refDist - 72) / 36, 0, 1);
+      sumFarGrp.visible = farFade > 0.02;
+      planetsGroup.visible = farFade > 0.02;
+      sumFarMats.forEach((mt) => { mt.opacity = (mt.userData.baseOpacity ?? 1) * farFade; });
+    }
+
+    const scaleTier = inSummary
+      ? refDist < 16
+        ? 'near'
+        : refDist < 110
+          ? 'mid'
+          : 'far'
+      : inCart
+        ? liveDist < 16
+          ? 'near'
+          : 'mid'
+        : state.compareMoon || liveDist >= 110
+          ? 'far'
+          : 'mid';
+    buildAxes(scaleTier);
+
+    const fineOp = clamp(0.30 * (1 - (liveDist - 12) / 16), 0, 0.30);
+    fineGrid.material.opacity = fineOp;
+    fineGrid.visible = fineOp > 0.01;
+
+    const nextNear = clamp(liveDist * 0.005, 0.05, 2.0);
+    if (Math.abs(camera.near - nextNear) > 0.01) {
+      camera.near = nextNear;
+      camera.updateProjectionMatrix();
+    }
+
     camera.position.copy(camState.curPos);
     camera.lookAt(camState.curLook);
 
@@ -1253,6 +1691,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     const rectH = canvasEl.clientHeight || renderer.domElement.height;
     const pinsProjected = pinsList.map((p) => {
       const contextHidden =
+        inSummary ||
         (p.id === 'cart_c' && !inCart) ||
         (p.id === 'delta' && (inCart || !state.wall || m.isVertical)) ||
         (p.id === 'range' && (inCart || m.isVertical)) ||
@@ -1269,7 +1708,31 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       };
     });
 
-    return { metrics: m, pinsProjected, camSettled };
+    return {
+      metrics: m,
+      pinsProjected,
+      camSettled,
+      debug: {
+        axisTier: scaleTier,
+        camDist: liveDist,
+        strobeCount: currentStrobeCount,
+        obliqueVisible: Boolean(inCart && obliqueGroup.visible),
+        summaryVisible: summaryGroup.visible,
+        axesVisible: axesGroup.visible,
+      },
+    };
+  }
+
+  function getSceneDebug() {
+    const liveDist = camState.curPos.distanceTo(camState.curLook);
+    return {
+      axisTier: builtAxisTier,
+      camDist: liveDist,
+      strobeCount: currentStrobeCount,
+      obliqueVisible: cartGroup.visible && obliqueGroup.visible,
+      summaryVisible: summaryGroup.visible,
+      axesVisible: axesGroup.visible,
+    };
   }
 
   function getPlanetState() {
@@ -1281,5 +1744,5 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     };
   }
 
-  return { resize, setCameraView, setCustomOrbit, render, computeMetrics, getPlanetState };
+  return { resize, setCameraView, setCustomOrbit, render, computeMetrics, getPlanetState, getSceneDebug };
 }

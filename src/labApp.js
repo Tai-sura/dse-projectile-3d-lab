@@ -36,6 +36,11 @@ const state = {
   cartVy: 5.0,
   cartAccel: 0,
   cartFrame: 'ground',
+  cartCompareOblique: true,
+  cartStrobe: true,
+  summaryMode: false,
+  summaryFocus: 'auto',
+  summaryPhase: 0,
   t: 1.4,
   playing: true,
   speedMult: 0.5,
@@ -148,6 +153,44 @@ function buildStaticControls() {
   fg.classList.toggle('active', state.cartFrame === 'ground');
   ft.classList.toggle('active', state.cartFrame === 'trolley');
 
+  const bOb = document.getElementById('btn-cart-oblique');
+  const bSt = document.getElementById('btn-cart-strobe');
+  const b345 = document.getElementById('btn-cart-345');
+  const is345 = Math.abs(state.cartVx - 3) < 0.05 && Math.abs(state.cartVy - 4) < 0.05;
+  bOb.textContent = txt.cart.obliqueBtn;
+  bSt.textContent = txt.cart.strobeBtn;
+  b345.textContent = is345 ? txt.cart.btnDse : txt.cart.btn345;
+  bOb.classList.toggle('active', Boolean(state.cartCompareOblique));
+  bSt.classList.toggle('active', Boolean(state.cartStrobe));
+  b345.classList.toggle('active', is345);
+
+  // 3-Scale Global Summary Panel Controls & Cards
+  document.getElementById('lbl-summary-title').textContent = txt.summary.title;
+  document.getElementById('lbl-summary-foot').textContent = txt.summary.formulaFoot;
+  ['auto', 'near', 'mid', 'far'].forEach((fk) => {
+    const btn = document.getElementById(`btn-sum-${fk}`);
+    btn.textContent = txt.summary[`${fk}Btn`];
+    btn.classList.toggle('active', state.summaryFocus === fk);
+    btn.setAttribute('aria-pressed', String(state.summaryFocus === fk));
+  });
+  const sumCardsEl = document.getElementById('summary-cards');
+  sumCardsEl.innerHTML = '';
+  txt.summary.cards.forEach((c) => {
+    const card = document.createElement('div');
+    card.className = 'sum-card';
+    const kEl = document.createElement('div');
+    kEl.className = 'sum-k';
+    kEl.textContent = c.k;
+    const tEl = document.createElement('div');
+    tEl.className = 'sum-t';
+    tEl.textContent = c.t;
+    const dEl = document.createElement('div');
+    dEl.className = 'sum-d';
+    dEl.textContent = c.d;
+    card.append(kEl, tEl, dEl);
+    sumCardsEl.appendChild(card);
+  });
+
   const pStrip = document.getElementById('preset-strip');
   pStrip.innerHTML = '';
   Object.keys(PRESETS).forEach((key) => {
@@ -158,7 +201,7 @@ function buildStaticControls() {
     b.setAttribute('aria-pressed', String(state.preset === key));
     b.onclick = () => {
       applyPreset(key);
-      stepFrame(true);
+      stepFrame(false);
     };
     pStrip.appendChild(b);
   });
@@ -186,12 +229,13 @@ function buildStaticControls() {
   ['compareAngles', 'wall', 'showLine', 'compareMoon', 'dropSphere'].forEach((tk) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `toggle-btn ${!state.cartMode && state[tk] ? 'active' : ''}`;
+    b.className = `toggle-btn ${!state.cartMode && !state.summaryMode && state[tk] ? 'active' : ''}`;
     b.textContent = txt.toggles[tk];
-    b.setAttribute('aria-pressed', String(!state.cartMode && Boolean(state[tk])));
+    b.setAttribute('aria-pressed', String(!state.cartMode && !state.summaryMode && Boolean(state[tk])));
     b.onclick = () => {
-      if (state.cartMode) {
+      if (state.cartMode || state.summaryMode) {
         state.cartMode = false;
+        state.summaryMode = false;
         state.preset = 'range45';
       }
       state[tk] = !state[tk];
@@ -245,9 +289,14 @@ function applyPreset(key, overrideTime = null) {
   state.cartVy = p.cartVy ?? 5.0;
   state.cartAccel = p.cartAccel ?? 0;
   state.cartFrame = p.cartFrame ?? 'ground';
-  if (state.cartMode) {
-    scene3d.setCameraView('2d');
-    state.view = '2d';
+  state.cartCompareOblique = p.cartCompareOblique ?? true;
+  state.cartStrobe = p.cartStrobe ?? true;
+  state.summaryMode = Boolean(p.summaryMode);
+  state.summaryFocus = p.summaryFocus ?? 'auto';
+  state.summaryPhase = 0;
+  if (state.cartMode || state.summaryMode) {
+    scene3d.setCameraView('3d');
+    state.view = '3d';
   }
 
   const m = computeMetrics({ ...state, t: 0 });
@@ -287,16 +336,17 @@ function syncSlidersDOM() {
   document.getElementById('num-cartVx').textContent = `${state.cartVx.toFixed(1)} m s⁻¹`;
   document.getElementById('num-cartVy').textContent = `${state.cartVy.toFixed(1)} m s⁻¹`;
 
-  document.getElementById('item-u').style.display = state.cartMode ? 'none' : 'block';
-  document.getElementById('item-theta').style.display = state.cartMode ? 'none' : 'block';
-  document.getElementById('item-h0').style.display = state.cartMode ? 'none' : 'block';
-  document.getElementById('item-cart-vx').style.display = state.cartMode ? 'block' : 'none';
-  document.getElementById('item-cart-vy').style.display = state.cartMode ? 'block' : 'none';
-  document.getElementById('item-wall-x').style.display = !state.cartMode && state.wall ? 'block' : 'none';
-  document.getElementById('item-wall-h').style.display = !state.cartMode && state.wall ? 'block' : 'none';
-  document.getElementById('item-line-m').style.display = !state.cartMode && state.showLine ? 'block' : 'none';
-  document.getElementById('item-line-d').style.display = !state.cartMode && state.showLine ? 'block' : 'none';
-  document.getElementById('btn-snap-tan').style.display = !state.cartMode && state.showLine ? 'inline-block' : 'none';
+  const hideAllSliders = state.summaryMode;
+  document.getElementById('item-u').style.display = hideAllSliders || state.cartMode ? 'none' : 'block';
+  document.getElementById('item-theta').style.display = hideAllSliders || state.cartMode ? 'none' : 'block';
+  document.getElementById('item-h0').style.display = hideAllSliders || state.cartMode ? 'none' : 'block';
+  document.getElementById('item-cart-vx').style.display = !hideAllSliders && state.cartMode ? 'block' : 'none';
+  document.getElementById('item-cart-vy').style.display = !hideAllSliders && state.cartMode ? 'block' : 'none';
+  document.getElementById('item-wall-x').style.display = !hideAllSliders && !state.cartMode && state.wall ? 'block' : 'none';
+  document.getElementById('item-wall-h').style.display = !hideAllSliders && !state.cartMode && state.wall ? 'block' : 'none';
+  document.getElementById('item-line-m').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'block' : 'none';
+  document.getElementById('item-line-d').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'block' : 'none';
+  document.getElementById('btn-snap-tan').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'inline-block' : 'none';
 }
 
 function openPin(pinId) {
@@ -422,6 +472,11 @@ function saveUserSimState() {
     cartVy: state.cartVy,
     cartAccel: state.cartAccel,
     cartFrame: state.cartFrame,
+    cartCompareOblique: state.cartCompareOblique,
+    cartStrobe: state.cartStrobe,
+    summaryMode: state.summaryMode,
+    summaryFocus: state.summaryFocus,
+    summaryPhase: state.summaryPhase,
     lens: state.lens,
     view: state.view,
     t: state.t,
@@ -450,10 +505,22 @@ function closeQuiz() {
   if (focusTgt && focusTgt.focus) focusTgt.focus();
 }
 
-function updateHUD(m) {
+function updateHUD(m, sceneDebug) {
   const txt = I18N[state.lang];
-  document.getElementById('card-maths').classList.toggle('dimmed', state.lens === 'physics' || m.cartMode);
-  document.getElementById('card-physics').classList.toggle('dimmed', state.lens === 'maths' && !m.cartMode);
+  const sumPanel = document.getElementById('summary-panel');
+  const cardPhy = document.getElementById('card-physics');
+  const cardMat = document.getElementById('card-maths');
+
+  sumPanel.classList.toggle('show', Boolean(m.summaryMode));
+  cardPhy.style.display = m.summaryMode ? 'none' : '';
+  cardMat.style.display = m.summaryMode ? 'none' : '';
+
+  const tier = sceneDebug?.axisTier || 'mid';
+  const scalePill = document.getElementById('scale-bar-pill');
+  scalePill.textContent = txt.scaleBar[tier] || txt.scaleBar.mid;
+
+  cardMat.classList.toggle('dimmed', state.lens === 'physics' || m.cartMode);
+  cardPhy.classList.toggle('dimmed', state.lens === 'maths' && !m.cartMode);
 
   // Streamlined Maths Card (Standard equation + Discriminants Δ_w & Δ_ℓ ONLY)
   if (m.isVertical) {
@@ -562,6 +629,10 @@ function updateHUD(m) {
   const cartBox = document.getElementById('cart-box');
   cartBox.classList.toggle('show', Boolean(m.cartMode));
   if (m.cartMode && m.cart) {
+    const eqTxt = state.lang === 'zh'
+      ? `⚖️ 並排高台仰角：u = ${fmtSig(m.u)} m s⁻¹ · θ = ${fmtSig(m.theta)}°  |  ✨ 每 0.25s 水平等距 Δx = ${fmtSig(m.vx0 * 0.25)} m`
+      : `⚖️ Parallel Oblique: u = ${fmtSig(m.u)} m s⁻¹ · θ = ${fmtSig(m.theta)}°  |  ✨ 0.25s strobe Δx = ${fmtSig(m.vx0 * 0.25)} m`;
+    document.getElementById('val-cart-equiv').textContent = eqTxt;
     document.getElementById('val-cart-sync').textContent =
       state.lang === 'zh'
         ? `小珠 sx = ${fmtSig(m.cur.x)} m ｜ 飛車 P s_P = ${fmtSig(m.cart.x)} m ｜ Δx = ${fmtSig(m.cart.dxCur)} m`
@@ -603,11 +674,18 @@ function updateHUD(m) {
   }
 
   // Mobile / Compact-Height single-card visibility & labels
-  document.getElementById('mtab-physics').textContent = state.lang === 'zh' ? '⚡ 物理讀數' : '⚡ Physics';
+  document.getElementById('mtab-physics').textContent = m.summaryMode
+    ? (state.lang === 'zh' ? '🔭 總覽卡片' : '🔭 Summary')
+    : (state.lang === 'zh' ? '⚡ 物理讀數' : '⚡ Physics');
+  document.getElementById('mtab-maths').style.display = m.summaryMode ? 'none' : '';
   document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 判別式 Δ' : '📐 Maths Δ';
   document.getElementById('mtab-hide').textContent = state.lang === 'zh' ? '收起面板' : 'Hide HUD';
+
+  document.getElementById('toggle-strip').parentElement.style.display = (m.cartMode || m.summaryMode) ? 'none' : '';
+  document.getElementById('cam-strip').style.display = m.summaryMode ? 'none' : '';
   document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
   document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
+  document.getElementById('summary-panel').classList.toggle('mob-hide', state.mobHudTab === 'hide');
   document.querySelectorAll('.mob-tab').forEach((b) => {
     const active = b.dataset.mtab === state.mobHudTab;
     b.classList.toggle('active', active);
@@ -707,12 +785,14 @@ function layoutPinsDeCollided(pinsProjected) {
     }
   }
 
+  const isCompactStage = stageRect.width <= 640 || stageRect.height < 250;
+  const maxVisiblePins = isCompactStage ? 2 : visibleItems.length;
   const placed = [];
   visibleItems.forEach((it) => {
     const overlapsExisting = placed.some(
       (p) => Math.abs(p.x - it.x) < p.hw + it.hw - 3 && Math.abs(p.y - it.y) < p.hh + it.hh - 3
     );
-    if (overlapsExisting && it.maxY - it.minY < 75) {
+    if ((overlapsExisting && it.maxY - it.minY < 75) || placed.length >= maxVisiblePins) {
       it.el.style.display = 'none';
       return;
     }
@@ -724,9 +804,9 @@ function layoutPinsDeCollided(pinsProjected) {
 
 function stepFrame(instantCam = false) {
   syncResize();
-  const { metrics, pinsProjected, camSettled } = scene3d.render(state, EXAM_PINS, instantCam);
-  updateHUD(metrics);
-  pinsLayer.style.display = state.showPins ? 'block' : 'none';
+  const { metrics, pinsProjected, camSettled, debug } = scene3d.render(state, EXAM_PINS, instantCam);
+  updateHUD(metrics, debug);
+  pinsLayer.style.display = state.showPins && !metrics.summaryMode ? 'block' : 'none';
   layoutPinsDeCollided(pinsProjected);
   lastCamSettled = Boolean(camSettled);
   needsRender = false;
@@ -796,6 +876,38 @@ document.getElementById('btn-cart-trolley').onclick = () => {
   buildStaticControls();
   stepFrame(true);
 };
+document.getElementById('btn-cart-oblique').onclick = () => {
+  state.cartCompareOblique = !state.cartCompareOblique;
+  buildStaticControls();
+  stepFrame(true);
+};
+document.getElementById('btn-cart-strobe').onclick = () => {
+  state.cartStrobe = !state.cartStrobe;
+  buildStaticControls();
+  stepFrame(true);
+};
+document.getElementById('btn-cart-345').onclick = () => {
+  const is345 = Math.abs(state.cartVx - 3) < 0.05 && Math.abs(state.cartVy - 4) < 0.05;
+  state.cartVx = is345 ? 2.0 : 3.0;
+  state.cartVy = is345 ? 5.0 : 4.0;
+  syncSlidersDOM();
+  buildStaticControls();
+  stepFrame(true);
+};
+
+['auto', 'near', 'mid', 'far'].forEach((fk) => {
+  document.getElementById(`btn-sum-${fk}`).onclick = () => {
+    state.summaryFocus = fk;
+    state.view = '3d';
+    scene3d.setCameraView('3d');
+    if (fk === 'auto') {
+      state.summaryPhase = 0;
+      state.playing = true;
+    }
+    buildStaticControls();
+    stepFrame(false);
+  };
+});
 
 const openQuizIdx = (idx) => {
   if (!state.quizOpen) {
@@ -940,6 +1052,7 @@ window.__labApi = {
   getState: () => ({ ...state }),
   getMetrics: () => computeMetrics(state),
   getPlanetState: () => scene3d.getPlanetState(),
+  getSceneDebug: () => scene3d.getSceneDebug(),
   getPinRects: () =>
     Object.entries(pinEls)
       .filter(([, el]) => el.style.display !== 'none')
@@ -967,10 +1080,13 @@ function loop(now) {
     prevTs = now;
     if (state.playing) {
       const m = computeMetrics(state);
-      const baseSpd = state.compareMoon ? 2.2 : 1.0;
+      const baseSpd = state.summaryMode ? 1.5 : state.compareMoon ? 2.2 : 1.0;
       const spd = baseSpd * state.speedMult;
       state.t += dt * spd;
       if (state.t >= m.tAnimMax + 0.65) state.t = 0;
+      if (state.summaryMode && state.summaryFocus === 'auto') {
+        state.summaryPhase = (state.summaryPhase + dt * 0.085 * (state.speedMult / 0.5)) % 1.0;
+      }
     }
     if (state.playing || needsRender || !lastCamSettled) {
       stepFrame(false);
