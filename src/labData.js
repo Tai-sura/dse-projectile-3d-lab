@@ -43,7 +43,7 @@ export const I18N = {
       lineTan: '📏 直線聯立／相切',
       cannonCart: '🚗 2025 DSE 炮彈飛車',
       moon: '🌙 地球 vs 月球',
-      scaleSummary: '🔭 全局尺度總覽',
+      scaleSummary: '🔭 總覽',
     },
     toggles: {
       compareAngles: '📐 30°／60° 比較',
@@ -84,7 +84,7 @@ export const I18N = {
       far: '🌍 遠景宏觀 · 1 格 = 25 m',
     },
     summary: {
-      title: '🔭 由近到遠 · 三尺度全局統一物理總覽',
+      title: '🔭 總覽 · 由近到遠三尺度統一物理視界',
       autoBtn: '▶ 近→中→遠 巡航',
       nearBtn: '🔍 近看 (飛車 2m)',
       midBtn: '📐 中看 (平拋＋高牆 56m)',
@@ -162,7 +162,7 @@ export const I18N = {
       lineTan: '📏 Line & Tangent',
       cannonCart: '🚗 2025 DSE Cannon Cart',
       moon: '🌙 Earth vs Moon',
-      scaleSummary: '🔭 3-Scale Summary',
+      scaleSummary: '🔭 Overview',
     },
     toggles: {
       compareAngles: '📐 30° / 60° Compare',

@@ -217,7 +217,7 @@ function buildStaticControls() {
     b.onclick = () => {
       state.view = vk;
       state.cartFrame = 'ground';
-      scene3d.setCameraView(vk);
+      scene3d.setCameraView(state.cartMode && vk === '3d' ? 'cartHero' : vk);
       buildStaticControls();
       stepFrame(true);
     };
@@ -271,7 +271,7 @@ function buildStaticControls() {
 function applyPreset(key, overrideTime = null) {
   const p = PRESETS[key];
   if (!p) return;
-  const wasSummary = state.summaryMode;
+  const wasSlowMode = state.cartMode || state.summaryMode;
   state.preset = key;
   state.u = p.u;
   state.theta = p.theta;
@@ -295,15 +295,13 @@ function applyPreset(key, overrideTime = null) {
   state.summaryMode = Boolean(p.summaryMode);
   state.summaryFocus = p.summaryFocus ?? 'auto';
   state.summaryPhase = 0;
-  if (state.summaryMode) {
+  if (state.cartMode || state.summaryMode) {
     state.speedMult = 0.25;
-  } else if (wasSummary) {
+  } else if (wasSlowMode) {
     state.speedMult = 0.5;
   }
-  if (state.cartMode || state.summaryMode) {
-    scene3d.setCameraView('3d');
-    state.view = '3d';
-  }
+  state.view = '3d';
+  scene3d.setCameraView(state.cartMode ? 'cartHero' : '3d');
 
   const m = computeMetrics({ ...state, t: 0 });
   if (overrideTime !== null) {
@@ -876,8 +874,8 @@ document.getElementById('btn-cart-aneg').onclick = () => setCartAccel(-2);
 
 document.getElementById('btn-cart-ground').onclick = () => {
   state.cartFrame = 'ground';
-  state.view = '2d';
-  scene3d.setCameraView('2d');
+  state.view = '3d';
+  scene3d.setCameraView('cartHero');
   buildStaticControls();
   stepFrame(true);
 };

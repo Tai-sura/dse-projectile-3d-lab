@@ -653,7 +653,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   projLvlLine.computeLineDistances();
   cartGroup.add(projLvlLine);
   const projLbl = makeSpriteLabel('發射水平線 y=0 (P)', '#7dd3fc', 1.12, 22, true);
-  projLbl.position.set(3.25, -0.14, 0.02);
+  projLbl.position.set(2.55, -0.14, 0.02);
   cartGroup.add(projLbl);
 
   // Moving Trolley Lane Group (shifted to z = +0.42 when comparing oblique, or z = 0 solo)
@@ -902,7 +902,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     }
 
     const lblCart = makeSpriteLabel('🚗 炮彈飛車 R=2.04m', '#fde68a', 1.25, 22, true);
-    lblCart.position.set(1.15, 1.56, Z_CART_SPLIT);
+    lblCart.position.set(1.95, 0.96, Z_CART_SPLIT);
     sumNearGrp.add(lblCart);
 
     // 2. Mid-Upper (0 - 30.4 m): Cliff Horizontal (u=18, theta=0, h0=14)
@@ -1306,6 +1306,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     camState.view = v;
     if (v === '2d') { camState.yaw = 0; camState.pitch = 0.02; }
     else if (v === '3d') { camState.yaw = -0.32; camState.pitch = 0.21; }
+    else if (v === 'cartHero') { camState.yaw = 0.42; camState.pitch = 0.26; }
     else if (v === 'landing') { camState.yaw = -0.52; camState.pitch = 0.28; }
   }
 
@@ -1332,10 +1333,10 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   }
 
   function evalSummaryPose(phase, focus) {
-    const kNear = { tx: 1.05, ty: 0.48, dist: 5.2, yaw: -0.34, pitch: 0.20 };
+    const kNear = { tx: 0.95, ty: 0.86, dist: 4.65, yaw: 0.42, pitch: 0.24 };
     const kMidOblique = { tx: 22.0, ty: 10.5, dist: 56.0, yaw: -0.78, pitch: 0.24 };
     const kMid = { tx: 28.0, ty: 14.0, dist: 64.0, yaw: -0.28, pitch: 0.18 };
-    const kFar = { tx: 72.0, ty: 34.0, dist: 215.0, yaw: -0.78, pitch: 0.22 };
+    const kFar = { tx: 78.0, ty: 35.0, dist: 180.0, yaw: -0.78, pitch: 0.21 };
 
     if (focus === 'near') return kNear;
     if (focus === 'midOblique') return kMidOblique;
@@ -1415,8 +1416,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       if (sumMoonBall) sumMoonBall.position.set(vM * tM, Math.max(0, vM * tM - 0.5 * MOON_G * tM * tM), -0.4);
       if (sumMoonHalo && sumMoonBall) sumMoonHalo.position.copy(sumMoonBall.position);
 
-      earthObj.group.position.set(26, 36, -12);
-      moonObj.group.position.set(110, 48, -18);
+      earthObj.group.position.set(26, 33, -12);
+      moonObj.group.position.set(110, 44, -18);
       earthObj.surface.rotation.y = 0.5 + state.t * 0.10;
       earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
       moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
@@ -1484,8 +1485,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
             if (obLbl.material?.map) obLbl.material.map.dispose();
             if (obLbl.material) obLbl.material.dispose();
           }
-          obLbl = makeSpriteLabel(`高台 u=${fmtSig(m.u)}, θ=${Math.round(m.theta)}°`, '#7dd3fc', 1.15, 22);
-          obLbl.position.set(0.1, -0.24, -0.22);
+          obLbl = makeSpriteLabel(`高台 u=${fmtSig(m.u)}, θ=${Math.round(m.theta)}°`, '#7dd3fc', 1.05, 22, true);
+          obLbl.position.set(0.05, -0.34, 0.24);
           obliqueGroup.add(obLbl);
         }
         if (obliqueTrajLive) {
@@ -1586,14 +1587,14 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         camState.target.set(bx, Math.max(0.45, by), 0);
         camState.dist = 2.6;
       } else if (camState.view !== 'custom') {
-        const maxX = Math.max(2.6, Math.max(m.range, m.cart.endX) + 0.65);
-        const maxY = Math.max(1.8, m.k + 0.65);
+        const maxX = Math.max(2.35, Math.max(m.range, m.cart.endX) + 0.35);
+        const maxY = Math.max(1.5, m.k + 1.25);
         const asp = Math.max(0.45, camera.aspect);
-        const shiftLeft = asp >= 1.15 ? 0.20 : 0.45;
-        camState.target.set(maxX * shiftLeft, maxY * 0.54, 0);
-        const fitW = (maxX * 1.48) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
-        const fitH = (maxY * 1.72) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
-        camState.dist = clamp(Math.max(fitW, fitH, 3.8), 3.4, 12.0);
+        const shiftX = asp >= 1.15 ? 0.30 : 0.46;
+        camState.target.set(maxX * shiftX, (m.k - 0.72) * 0.50, 0);
+        const fitW = (maxX * 1.12) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+        const fitH = (maxY * 1.20) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
+        camState.dist = clamp(Math.max(fitW, fitH, 3.4), 3.2, 8.5);
       }
     } else {
       currentStrobeCount = 0;
@@ -1839,6 +1840,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       axisTier: builtAxisTier,
       camDist: liveDist,
       camYaw: camState.yaw,
+      camPitch: camState.pitch,
+      camView: camState.view,
       strobeCount: currentStrobeCount,
       obliqueVisible: cartGroup.visible && obliqueGroup.visible,
       summaryVisible: summaryGroup.visible,
