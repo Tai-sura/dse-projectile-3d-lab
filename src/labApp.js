@@ -9,8 +9,6 @@ import {
   fmtAbsSig,
 } from './labData.js';
 import { createLabScene3D, computeMetrics } from './labScene3d.js';
-import { createTopicsController } from './labTopics.js';
-import { createLessonController } from './labLesson.js';
 
 const stageWrap = document.getElementById('stage-wrap');
 const canvas = document.getElementById('gl-canvas');
@@ -30,17 +28,19 @@ const state = {
   compareAngles: true,
   compareMoon: false,
   dropSphere: false,
-  showRoots: false,
   showLine: false,
   lineM: 0.28,
   lineD: 4.0,
-  showCts: false,
-  ctsTab: 'cts',
+  cartMode: false,
+  cartVx: 2.0,
+  cartVy: 5.0,
+  cartAccel: 0,
+  cartFrame: 'ground',
   t: 1.4,
   playing: true,
   speedMult: 0.5,
   showPins: true,
-  mobHudTab: 'maths',
+  mobHudTab: 'physics',
   activePinId: null,
   quizOpen: false,
   quizIdx: 0,
@@ -48,57 +48,15 @@ const state = {
   quizDone: false,
   savedSimState: null,
   lastFocusEl: null,
-  topicsOpen: false,
-  activeTopic: 'intercept',
-  topicOverlay: null,
-  lessonOpen: false,
-  savedSimStateBeforeLesson: null,
 };
 
 let needsRender = true;
-let topicNeedsRefresh = false;
-let lessonNeedsRefresh = false;
 let lastCamSettled = false;
-function markDirty(refreshTopics = false) {
+function markDirty() {
   needsRender = true;
-  if (refreshTopics) {
-    topicNeedsRefresh = true;
-    lessonNeedsRefresh = true;
-  }
 }
 
-const scene3d = createLabScene3D(canvas, { onInteract: () => markDirty(false) });
-const topicsCtrl = createTopicsController({
-  panelEl: document.getElementById('topics-panel'),
-  state,
-  getMetrics: () => computeMetrics(state),
-  getLang: () => state.lang,
-  onOverlayChange: (ov) => {
-    state.topicOverlay = ov;
-    markDirty(false);
-    stepFrame(true);
-  },
-  onApplySimPatch: (patch) => {
-    window.__labApi.setState(patch);
-    topicNeedsRefresh = true;
-    topicsCtrl.refresh();
-  },
-});
-const lessonCtrl = createLessonController({
-  panelEl: document.getElementById('lesson-panel'),
-  state,
-  getLang: () => state.lang,
-  onOverlayChange: (ov) => {
-    state.topicOverlay = ov;
-    markDirty(false);
-    stepFrame(true);
-  },
-  onApplySimPatch: (patch) => {
-    window.__labApi.setState(patch);
-    lessonNeedsRefresh = true;
-    lessonCtrl.refresh();
-  },
-});
+const scene3d = createLabScene3D(canvas, { onInteract: markDirty });
 let pinEls = {};
 
 let lastStageW = 0;
@@ -128,7 +86,7 @@ function renderTagPills(containerEl, tags) {
   if (!containerEl) return;
   containerEl.innerHTML = '';
   (tags || []).forEach((t) => {
-    const meta = CURRICULUM_TAGS[t.cat] || CURRICULUM_TAGS.core;
+    const meta = CURRICULUM_TAGS[t.cat] || CURRICULUM_TAGS.phy;
     const span = document.createElement('span');
     span.className = `lo-tag ${meta.cls}`;
     span.textContent = t.loZh ? `${meta[state.lang]} · ${t.loZh}` : meta[state.lang];
@@ -141,24 +99,14 @@ function buildStaticControls() {
   document.documentElement.lang = state.lang === 'zh' ? 'zh-HK' : 'en';
 
   document.getElementById('lbl-brand').textContent = txt.brand;
-  document.getElementById('btn-lens-maths').textContent = txt.lensMaths;
   document.getElementById('btn-lens-physics').textContent = txt.lensPhysics;
+  document.getElementById('btn-lens-maths').textContent = txt.lensMaths;
   document.getElementById('btn-lens-fusion').textContent = txt.lensFusion;
-  ['maths', 'physics', 'fusion'].forEach((l) => {
+  ['physics', 'maths', 'fusion'].forEach((l) => {
     document.getElementById(`btn-lens-${l}`).setAttribute('aria-pressed', String(state.lens === l));
   });
 
   document.getElementById('btn-lang').textContent = txt.langBtn;
-  const btnLesson = document.getElementById('btn-lesson');
-  btnLesson.textContent = txt.lessonBtn;
-  btnLesson.classList.toggle('active', state.lessonOpen);
-  btnLesson.setAttribute('aria-expanded', String(Boolean(state.lessonOpen)));
-  document.getElementById('lesson-title').textContent = txt.lessonTitle;
-  const btnTopics = document.getElementById('btn-topics');
-  btnTopics.textContent = txt.topicsBtn;
-  btnTopics.classList.toggle('active', state.topicsOpen);
-  btnTopics.setAttribute('aria-expanded', String(Boolean(state.topicsOpen)));
-  document.getElementById('topics-title').textContent = txt.topicsTitle;
   document.getElementById('btn-quiz').textContent = txt.quizBtn;
   const btnPins = document.getElementById('btn-pins');
   btnPins.textContent = txt.pinsToggle;
@@ -168,7 +116,6 @@ function buildStaticControls() {
   document.getElementById('lbl-assumptions').textContent = txt.assumptions;
   document.getElementById('lbl-hud-maths').textContent = txt.hudMaths;
   document.getElementById('lbl-hud-physics').textContent = txt.hudPhysics;
-  document.getElementById('lbl-energy-title').textContent = txt.energyTitle;
   document.getElementById('lbl-ke').textContent = txt.keLbl;
   document.getElementById('lbl-pe').textContent = txt.peLbl;
   document.getElementById('lbl-u').textContent = txt.sliders.u;
@@ -178,17 +125,28 @@ function buildStaticControls() {
   document.getElementById('lbl-wallH').textContent = txt.sliders.wallH;
   document.getElementById('lbl-lineM').textContent = txt.sliders.lineM;
   document.getElementById('lbl-lineD').textContent = txt.sliders.lineD;
-
-  const btnCts = document.getElementById('btn-cts');
-  btnCts.textContent = txt.ctsBtn;
-  btnCts.classList.toggle('active', state.showCts);
-  btnCts.setAttribute('aria-expanded', String(Boolean(state.showCts)));
-  document.getElementById('cts-tab-cts').textContent = txt.ctsTabCts;
-  document.getElementById('cts-tab-locus').textContent = txt.ctsTabLocus;
-  document.getElementById('cts-tab-cts').classList.toggle('active', state.ctsTab === 'cts');
-  document.getElementById('cts-tab-locus').classList.toggle('active', state.ctsTab === 'locus');
-
+  document.getElementById('lbl-cartVx').textContent = txt.sliders.cartVx;
+  document.getElementById('lbl-cartVy').textContent = txt.sliders.cartVy;
   document.getElementById('btn-snap-tan').textContent = txt.snapTanBtn;
+
+  // Cannon Cart HUD controls
+  document.getElementById('lbl-cart-title').textContent = txt.cart.title;
+  const a0 = document.getElementById('btn-cart-a0');
+  const apos = document.getElementById('btn-cart-apos');
+  const aneg = document.getElementById('btn-cart-aneg');
+  a0.textContent = txt.cart.acc0;
+  apos.textContent = txt.cart.accPos;
+  aneg.textContent = txt.cart.accNeg;
+  a0.classList.toggle('active', Math.abs(state.cartAccel) < 0.1);
+  apos.classList.toggle('active', state.cartAccel > 0.1);
+  aneg.classList.toggle('active', state.cartAccel < -0.1);
+
+  const fg = document.getElementById('btn-cart-ground');
+  const ft = document.getElementById('btn-cart-trolley');
+  fg.textContent = txt.cart.frameGround;
+  ft.textContent = txt.cart.frameTrolley;
+  fg.classList.toggle('active', state.cartFrame === 'ground');
+  ft.classList.toggle('active', state.cartFrame === 'trolley');
 
   const pStrip = document.getElementById('preset-strip');
   pStrip.innerHTML = '';
@@ -215,6 +173,7 @@ function buildStaticControls() {
     b.setAttribute('aria-pressed', String(state.view === vk));
     b.onclick = () => {
       state.view = vk;
+      state.cartFrame = 'ground';
       scene3d.setCameraView(vk);
       buildStaticControls();
       stepFrame(true);
@@ -222,18 +181,20 @@ function buildStaticControls() {
     cStrip.appendChild(b);
   });
 
-  // Independent Toggles
   const tStrip = document.getElementById('toggle-strip');
   tStrip.innerHTML = '';
-  ['compareAngles', 'wall', 'showRoots', 'showLine', 'compareMoon', 'dropSphere'].forEach((tk) => {
+  ['compareAngles', 'wall', 'showLine', 'compareMoon', 'dropSphere'].forEach((tk) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `toggle-btn ${state[tk] ? 'active' : ''}`;
+    b.className = `toggle-btn ${!state.cartMode && state[tk] ? 'active' : ''}`;
     b.textContent = txt.toggles[tk];
-    b.setAttribute('aria-pressed', String(Boolean(state[tk])));
+    b.setAttribute('aria-pressed', String(!state.cartMode && Boolean(state[tk])));
     b.onclick = () => {
+      if (state.cartMode) {
+        state.cartMode = false;
+        state.preset = 'range45';
+      }
       state[tk] = !state[tk];
-      topicNeedsRefresh = true;
       syncSlidersDOM();
       buildStaticControls();
       stepFrame(true);
@@ -276,10 +237,18 @@ function applyPreset(key, overrideTime = null) {
   state.compareAngles = p.compareAngles;
   state.compareMoon = p.compareMoon;
   state.dropSphere = p.dropSphere;
-  state.showRoots = Boolean(p.showRoots);
   state.showLine = Boolean(p.showLine);
   state.lineM = p.lineM ?? 0.28;
   state.lineD = p.lineD ?? 4.0;
+  state.cartMode = Boolean(p.cartMode);
+  state.cartVx = p.cartVx ?? 2.0;
+  state.cartVy = p.cartVy ?? 5.0;
+  state.cartAccel = p.cartAccel ?? 0;
+  state.cartFrame = p.cartFrame ?? 'ground';
+  if (state.cartMode) {
+    scene3d.setCameraView('2d');
+    state.view = '2d';
+  }
 
   const m = computeMetrics({ ...state, t: 0 });
   if (overrideTime !== null) {
@@ -294,7 +263,7 @@ function applyPreset(key, overrideTime = null) {
   }
   syncSlidersDOM();
   buildStaticControls();
-  markDirty(true);
+  markDirty();
 }
 
 function syncSlidersDOM() {
@@ -305,20 +274,29 @@ function syncSlidersDOM() {
   document.getElementById('sl-wallH').value = state.wallH;
   document.getElementById('sl-lineM').value = state.lineM;
   document.getElementById('sl-lineD').value = state.lineD;
+  document.getElementById('sl-cartVx').value = state.cartVx;
+  document.getElementById('sl-cartVy').value = state.cartVy;
 
   document.getElementById('num-u').textContent = `${state.u.toFixed(1)} m s⁻¹`;
-  document.getElementById('num-theta').textContent = `${state.theta}°`;
+  document.getElementById('num-theta').textContent = `${Math.round(state.theta)}°`;
   document.getElementById('num-h0').textContent = `${state.h0.toFixed(1)} m`;
   document.getElementById('num-wallX').textContent = `${state.wallX.toFixed(1)} m`;
   document.getElementById('num-wallH').textContent = `${state.wallH.toFixed(1)} m`;
   document.getElementById('num-lineM').textContent = state.lineM.toFixed(2);
   document.getElementById('num-lineD').textContent = `${state.lineD.toFixed(1)} m`;
+  document.getElementById('num-cartVx').textContent = `${state.cartVx.toFixed(1)} m s⁻¹`;
+  document.getElementById('num-cartVy').textContent = `${state.cartVy.toFixed(1)} m s⁻¹`;
 
-  document.getElementById('item-wall-x').style.display = state.wall ? 'block' : 'none';
-  document.getElementById('item-wall-h').style.display = state.wall ? 'block' : 'none';
-  document.getElementById('item-line-m').style.display = state.showLine ? 'block' : 'none';
-  document.getElementById('item-line-d').style.display = state.showLine ? 'block' : 'none';
-  document.getElementById('btn-snap-tan').style.display = state.showLine ? 'inline-block' : 'none';
+  document.getElementById('item-u').style.display = state.cartMode ? 'none' : 'block';
+  document.getElementById('item-theta').style.display = state.cartMode ? 'none' : 'block';
+  document.getElementById('item-h0').style.display = state.cartMode ? 'none' : 'block';
+  document.getElementById('item-cart-vx').style.display = state.cartMode ? 'block' : 'none';
+  document.getElementById('item-cart-vy').style.display = state.cartMode ? 'block' : 'none';
+  document.getElementById('item-wall-x').style.display = !state.cartMode && state.wall ? 'block' : 'none';
+  document.getElementById('item-wall-h').style.display = !state.cartMode && state.wall ? 'block' : 'none';
+  document.getElementById('item-line-m').style.display = !state.cartMode && state.showLine ? 'block' : 'none';
+  document.getElementById('item-line-d').style.display = !state.cartMode && state.showLine ? 'block' : 'none';
+  document.getElementById('btn-snap-tan').style.display = !state.cartMode && state.showLine ? 'inline-block' : 'none';
 }
 
 function openPin(pinId) {
@@ -354,8 +332,7 @@ function computeQuizScore() {
 function renderQuiz() {
   const txt = I18N[state.lang];
   const score = computeQuizScore();
-  const scoreEl = document.getElementById('quiz-score');
-  scoreEl.textContent = `${txt.quizScoreLbl}: ${score}/${MC_QUESTIONS.length}`;
+  document.getElementById('quiz-score').textContent = `${txt.quizScoreLbl}: ${score}/${MC_QUESTIONS.length}`;
 
   const bodyEl = document.getElementById('quiz-body');
   const summaryEl = document.getElementById('quiz-summary');
@@ -437,10 +414,14 @@ function saveUserSimState() {
     compareAngles: state.compareAngles,
     compareMoon: state.compareMoon,
     dropSphere: state.dropSphere,
-    showRoots: state.showRoots,
     showLine: state.showLine,
     lineM: state.lineM,
     lineD: state.lineD,
+    cartMode: state.cartMode,
+    cartVx: state.cartVx,
+    cartVy: state.cartVy,
+    cartAccel: state.cartAccel,
+    cartFrame: state.cartFrame,
     lens: state.lens,
     view: state.view,
     t: state.t,
@@ -471,109 +452,24 @@ function closeQuiz() {
 
 function updateHUD(m) {
   const txt = I18N[state.lang];
-  document.getElementById('card-maths').classList.toggle('dimmed', state.lens === 'physics');
-  document.getElementById('card-physics').classList.toggle('dimmed', state.lens === 'maths');
+  document.getElementById('card-maths').classList.toggle('dimmed', state.lens === 'physics' || m.cartMode);
+  document.getElementById('card-physics').classList.toggle('dimmed', state.lens === 'maths' && !m.cartMode);
 
-  const ctsBox = document.getElementById('cts-box');
-  const ctsContent = document.getElementById('cts-content');
-  const signChips = document.getElementById('sign-chips');
-  const domainEl = document.getElementById('val-domain-range');
-  const vietaEl = document.getElementById('val-roots-vieta');
-  const lineBadge = document.getElementById('val-line-badge');
-
+  // Streamlined Maths Card (Standard equation + Discriminants Δ_w & Δ_ℓ ONLY)
   if (m.isVertical) {
     document.getElementById('val-quad-std').textContent = txt.verticalMathNote;
-    document.getElementById('val-quad-vtx').textContent = txt.verticalMathSub;
     document.getElementById('val-vertex').textContent = `(0, ${fmtSig(m.k)})`;
-    ctsBox.classList.remove('open');
-    ctsContent.innerHTML = '';
-    signChips.innerHTML = '';
-    domainEl.textContent =
-      state.lang === 'zh'
-        ? `定義域 x = 0 · 值域 ${fmtSig(m.h0)} ≤ y ≤ ${fmtSig(m.k)} m`
-        : `Domain x = 0 · Range ${fmtSig(m.h0)} ≤ y ≤ ${fmtSig(m.k)} m`;
-    vietaEl.classList.remove('show');
-    vietaEl.textContent = '';
   } else {
     const signB = m.b >= 0 ? '+' : '−';
     const signC = m.c >= 0 ? '+' : '−';
     document.getElementById('val-quad-std').textContent =
       `y ≈ ${fmtSig(m.a)}x² ${signB} ${fmtAbsSig(m.b)}x ${signC} ${fmtAbsSig(m.c)}`;
-    document.getElementById('val-quad-vtx').textContent =
-      `y ≈ ${fmtSig(m.a)}(x − ${fmtSig(m.h)})² + ${fmtSig(m.k)}`;
-    document.getElementById('val-vertex').textContent = `(${fmtSig(m.h)}, ${fmtSig(m.k)})`;
-
-    // Collapsible 2-tab derivation drawer (LO 2.4 CTS / LO 12.3 Locus + LO 9.4 Transform)
-    ctsBox.classList.toggle('open', Boolean(state.showCts));
-    if (state.showCts) {
-      if (state.ctsTab === 'cts') {
-        if (Math.abs(m.b) < 1e-6) {
-          ctsContent.innerHTML =
-            state.lang === 'zh'
-              ? `因 θ = 0° 令 b = 0，對稱軸 h = 0：<br>頂點式 y ≈ <b>${fmtSig(m.a)}(x − 0)² + ${fmtSig(m.c)}</b>`
-              : `Since θ = 0° gives b = 0, symmetry axis h = 0:<br>Vertex form y ≈ <b>${fmtSig(m.a)}(x − 0)² + ${fmtSig(m.c)}</b>`;
-        } else {
-          const midVal = Number(Math.abs(m.b / m.a).toPrecision(4));
-          const halfExact = midVal / 2;
-          const midSign = m.b / m.a >= 0 ? '+' : '−';
-          ctsContent.innerHTML =
-            `① y ≈ ${fmtSig(m.a)}[x² ${midSign} ${midVal}x] + ${fmtSig(m.c)}<br>` +
-            `② ≈ ${fmtSig(m.a)}[(x ${midSign} ${halfExact})² − (${halfExact})²] + ${fmtSig(m.c)}<br>` +
-            `③ ≈ <b>${fmtSig(m.a)}(x − ${fmtSig(m.h)})² + ${fmtSig(m.k)}</b>`;
-        }
-      } else {
-        ctsContent.innerHTML =
-          state.lang === 'zh'
-            ? `參數式：x = (${fmtSig(m.vx0)})t，y = ${fmtSig(m.h0)} + (${fmtSig(m.vy0)})t − 4.91t²<br>` +
-              `消去 t（LO 12.3 軌跡）：y ≈ <b>${fmtSig(m.a)}x² + ${fmtSig(m.b)}x + ${fmtSig(m.c)}</b><br>` +
-              `函數變換（LO 9.4）：改 h₀ ⇒ f(x) + k 垂直平移`
-            : `Parametric: x = (${fmtSig(m.vx0)})t, y = ${fmtSig(m.h0)} + (${fmtSig(m.vy0)})t − 4.91t²<br>` +
-              `Eliminate t (LO 12.3 Locus): y ≈ <b>${fmtSig(m.a)}x² + ${fmtSig(m.b)}x + ${fmtSig(m.c)}</b><br>` +
-              `Transform (LO 9.4): h₀ ⇒ f(x) + k vertical shift`;
-      }
-    } else {
-      ctsContent.innerHTML = '';
-    }
-
-    // (a, b, c, Δ) Sign Chips with meaningful ground discriminant message
-    const bCls = Math.abs(m.b) < 1e-4 ? 'zero' : '';
-    const cCls = m.c < 1e-4 ? 'zero' : '';
-    const bTxt = Math.abs(m.b) < 1e-4 ? 'b = 0 (θ=0°)' : `b = ${fmtSig(m.b)} > 0`;
-    const cTxt = m.c < 1e-4 ? 'c = 0' : `c = ${fmtSig(m.c)} > 0`;
-    const discTxt =
-      state.lang === 'zh'
-        ? `落地 Δ = ${fmtSig(m.delta0)} ≥ 0（a<0, c≥0 ⇒ 必落地）`
-        : `Ground Δ = ${fmtSig(m.delta0)} ≥ 0 (a<0, c≥0 ⇒ lands)`;
-    signChips.innerHTML =
-      `<span class="sign-chip neg">${state.lang === 'zh' ? 'a < 0 (向下)' : 'a < 0 (Down)'}</span>` +
-      `<span class="sign-chip ${bCls}">${bTxt}</span>` +
-      `<span class="sign-chip ${cCls}">${cTxt}</span>` +
-      `<span class="sign-chip">${discTxt}</span>`;
-
-    // Domain & Range + Graphical Max Value (LO 2.1 / 2.3)
-    domainEl.textContent =
-      state.lang === 'zh'
-        ? `定義域 0 ≤ x ≤ ${fmtSig(m.range)} m · 值域 0 ≤ y ≤ ${fmtSig(m.k)} m（圖像極大值 = ${fmtSig(m.k)}）`
-        : `Domain 0 ≤ x ≤ ${fmtSig(m.range)} m · Range 0 ≤ y ≤ ${fmtSig(m.k)} m (Graphical max = ${fmtSig(m.k)})`;
-
-    // Real Roots & Complete Vieta (sum & product)
-    if (state.showRoots) {
-      vietaEl.classList.add('show');
-      const alphaNote = m.rootAlpha < -0.1 ? (state.lang === 'zh' ? '負根捨去' : 'reject α<0') : (state.lang === 'zh' ? '原點' : 'origin');
-      const prodNote = m.rootAlpha < -0.1 ? (state.lang === 'zh' ? ' (<0 ⇒ 一正一負)' : ' (<0)') : '';
-      vietaEl.textContent =
-        state.lang === 'zh'
-          ? `實根 α=${fmtSig(m.rootAlpha)}m (${alphaNote}), β=${fmtSig(m.rootBeta)}m | 韋達 α+β=${fmtSig(m.vietaSum)}=2h, αβ=${fmtSig(m.vietaProd)}${prodNote}`
-          : `Roots α=${fmtSig(m.rootAlpha)}m (${alphaNote}), β=${fmtSig(m.rootBeta)}m | Vieta α+β=${fmtSig(m.vietaSum)}=2h, αβ=${fmtSig(m.vietaProd)}${prodNote}`;
-    } else {
-      vietaEl.classList.remove('show');
-      vietaEl.textContent = '';
-    }
+    document.getElementById('val-vertex').textContent = `頂點 (${fmtSig(m.h)}, ${fmtSig(m.k)})`;
   }
 
-  // Rigorous Wall / Δ_w Badge + Explicit Quadratic Inequality Interval
+  // Wall Discriminant Δ_w
   const dBadge = document.getElementById('val-delta-badge');
-  if (!state.wall || m.isVertical) {
+  if (m.cartMode || !state.wall || m.isVertical) {
     dBadge.style.display = 'none';
     dBadge.textContent = '';
   } else {
@@ -603,8 +499,9 @@ function updateHUD(m) {
     }
   }
 
-  // Simultaneous Line Status Badge (Exact Tangent Δ_ℓ = 0 vs Near Tangent)
-  if (!state.showLine || m.isVertical) {
+  // Simultaneous Line Discriminant Δ_ℓ
+  const lineBadge = document.getElementById('val-line-badge');
+  if (m.cartMode || !state.showLine || m.isVertical) {
     lineBadge.style.display = 'none';
     lineBadge.textContent = '';
   } else {
@@ -625,13 +522,12 @@ function updateHUD(m) {
     }
   }
 
-  // h0 > 0 Complementary Angle Warning
   const h0Warn = document.getElementById('warn-h0-angles');
-  const showH0Warn = state.compareAngles && state.h0 > 0.05 && !m.isVertical;
+  const showH0Warn = !m.cartMode && state.compareAngles && state.h0 > 0.05 && !m.isVertical;
   h0Warn.classList.toggle('show', showH0Warn);
   h0Warn.textContent = showH0Warn ? txt.h0AngleWarn : '';
 
-  // Physics Card
+  // Physics Hero Card
   if (m.hitWallAtWall) {
     document.getElementById('val-range-top').textContent =
       state.lang === 'zh'
@@ -652,30 +548,78 @@ function updateHUD(m) {
   document.getElementById('lbl-speed-phi').textContent = state.lang === 'zh' ? '合速率 |v| · 傾角 φ | a' : 'Speed |v| · Dir φ | a';
   document.getElementById('val-speed-phi').textContent = `${fmtSig(m.cur.speed)} m s⁻¹ (${Math.round(m.cur.phiDeg)}°) | −${EARTH_G}`;
 
+  document.getElementById('lbl-energy-title').textContent =
+    state.lang === 'zh'
+      ? `🔵 物理 · 機械能分佈（質量 m = ${m.mass} kg）`
+      : `🔵 Physics · Mechanical Energy (m = ${m.mass} kg)`;
+  const eTot = Math.max(1e-6, m.cur.totalE);
+  document.getElementById('bar-ke').style.width = `${Math.min(100, (m.cur.ke / eTot) * 100).toFixed(1)}%`;
+  document.getElementById('bar-pe').style.width = `${Math.min(100, (m.cur.pe / eTot) * 100).toFixed(1)}%`;
+  document.getElementById('val-ke').textContent = `${fmtSig(m.cur.ke)} J`;
+  document.getElementById('val-pe').textContent = `${fmtSig(m.cur.pe)} J`;
+
+  // 2025 DSE Q.2 Cannon Cart HUD Box
+  const cartBox = document.getElementById('cart-box');
+  cartBox.classList.toggle('show', Boolean(m.cartMode));
+  if (m.cartMode && m.cart) {
+    document.getElementById('val-cart-sync').textContent =
+      state.lang === 'zh'
+        ? `小珠 sx = ${fmtSig(m.cur.x)} m ｜ 飛車 P s_P = ${fmtSig(m.cart.x)} m ｜ Δx = ${fmtSig(m.cart.dxCur)} m`
+        : `Bead sx = ${fmtSig(m.cur.x)} m | Cart P = ${fmtSig(m.cart.x)} m | Δx = ${fmtSig(m.cart.dxCur)} m`;
+
+    const cStatus = document.getElementById('val-cart-status');
+    if (Math.abs(m.cart.accel) < 0.1) {
+      cStatus.className = 'delta-badge ok';
+      cStatus.textContent = txt.cart.statusEqual;
+    } else if (m.cart.accel > 0.1) {
+      cStatus.className = 'delta-badge bad';
+      cStatus.textContent = txt.cart.statusBehind;
+    } else {
+      cStatus.className = 'delta-badge graze';
+      cStatus.textContent = txt.cart.statusBeyond;
+    }
+
+    const partCRes =
+      Math.abs(m.cart.dxEnd) < 1e-3
+        ? state.lang === 'zh'
+          ? '相等 ⇒ 落回 P 正上方'
+          : 'Equal ⇒ Right above P'
+        : m.cart.dxEnd < 0
+          ? state.lang === 'zh'
+            ? '小珠落於 P 後方'
+            : 'Bead falls behind P'
+          : state.lang === 'zh'
+            ? '小珠落於 P 前方'
+            : 'Bead lands beyond P';
+
+    document.getElementById('val-cart-abc').innerHTML =
+      state.lang === 'zh'
+        ? `<b>(a)</b> 返原高時間 t = 2uy/g = <b>${fmtSig(m.tFlight)} s</b>（2 分）<br>` +
+          `<b>(b)</b> 最高點 vy = 0，KE = ½m(vx)² = <b>${fmtSig(m.cart.kePeak)} J</b>（2 分）<br>` +
+          `<b>(c)</b> 總水平位移：珠 ${fmtSig(m.range)} m vs 車 ${fmtSig(m.cart.endX)} m（<b>${partCRes}</b>，2 分）`
+        : `<b>(a)</b> Return time t = 2uy/g = <b>${fmtSig(m.tFlight)} s</b> (2 marks)<br>` +
+          `<b>(b)</b> Peak KE = ½m(vx)² = <b>${fmtSig(m.cart.kePeak)} J</b> (2 marks)<br>` +
+          `<b>(c)</b> Total Δsx: Bead ${fmtSig(m.range)} m vs Cart ${fmtSig(m.cart.endX)} m (<b>${partCRes}</b>, 2 marks)`;
+  }
+
   // Mobile / Compact-Height single-card visibility & labels
-  document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 數學讀數' : '📐 Maths';
   document.getElementById('mtab-physics').textContent = state.lang === 'zh' ? '⚡ 物理讀數' : '⚡ Physics';
+  document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 判別式 Δ' : '📐 Maths Δ';
   document.getElementById('mtab-hide').textContent = state.lang === 'zh' ? '收起面板' : 'Hide HUD';
-  document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
   document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
+  document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
   document.querySelectorAll('.mob-tab').forEach((b) => {
     const active = b.dataset.mtab === state.mobHudTab;
     b.classList.toggle('active', active);
     b.setAttribute('aria-pressed', String(active));
   });
 
-  const eTot = Math.max(1, m.cur.totalE);
-  document.getElementById('bar-ke').style.width = `${Math.min(100, (m.cur.ke / eTot) * 100).toFixed(1)}%`;
-  document.getElementById('bar-pe').style.width = `${Math.min(100, (m.cur.pe / eTot) * 100).toFixed(1)}%`;
-  document.getElementById('val-ke').textContent = `${fmtSig(m.cur.ke)} J`;
-  document.getElementById('val-pe').textContent = `${fmtSig(m.cur.pe)} J`;
-
   const wImpact = document.getElementById('warn-wall-impact');
   wImpact.classList.toggle('show', m.atWallImpact);
   wImpact.textContent = m.atWallImpact ? txt.wallImpactNote : '';
 
   const mcBadge = document.getElementById('moon-compare-badge');
-  if (state.compareMoon) {
+  if (!m.cartMode && state.compareMoon) {
     const ratio = m.range > 0.1 ? fmtSig(m.moonRange / m.range) : '6.06';
     mcBadge.style.display = 'block';
     mcBadge.textContent =
@@ -694,7 +638,7 @@ function updateHUD(m) {
 // 2D Pin De-Collision & Strict Bounds Clamping
 function layoutPinsDeCollided(pinsProjected) {
   const stageRect = stageWrap.getBoundingClientRect();
-  const visibleHudBottoms = [document.getElementById('card-maths'), document.getElementById('card-physics')]
+  const visibleHudBottoms = [document.getElementById('card-physics'), document.getElementById('card-maths')]
     .filter((el) => el && getComputedStyle(el).display !== 'none')
     .map((el) => el.getBoundingClientRect().bottom);
   const tabsEl = document.getElementById('mob-hud-tabs');
@@ -735,7 +679,6 @@ function layoutPinsDeCollided(pinsProjected) {
     });
   });
 
-  // Relaxation passes keeping every pin strictly inside stage bounds
   for (let pass = 0; pass < 16; pass++) {
     for (let i = 0; i < visibleItems.length; i++) {
       for (let j = i + 1; j < visibleItems.length; j++) {
@@ -785,14 +728,6 @@ function stepFrame(instantCam = false) {
   updateHUD(metrics);
   pinsLayer.style.display = state.showPins ? 'block' : 'none';
   layoutPinsDeCollided(pinsProjected);
-  if (state.topicsOpen && topicNeedsRefresh) {
-    topicNeedsRefresh = false;
-    topicsCtrl.refresh();
-  }
-  if (state.lessonOpen && lessonNeedsRefresh) {
-    lessonNeedsRefresh = false;
-    lessonCtrl.refresh();
-  }
   lastCamSettled = Boolean(camSettled);
   needsRender = false;
 }
@@ -806,7 +741,7 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
   };
 });
 
-['maths', 'physics', 'fusion'].forEach((lens) => {
+['physics', 'maths', 'fusion'].forEach((lens) => {
   document.getElementById(`btn-lens-${lens}`).onclick = () => {
     state.lens = lens;
     if (lens === 'maths') state.mobHudTab = 'maths';
@@ -825,91 +760,8 @@ document.getElementById('btn-lang').onclick = () => {
   state.lang = state.lang === 'zh' ? 'en' : 'zh';
   buildStaticControls();
   syncSlidersDOM();
-  topicNeedsRefresh = true;
   stepFrame(false);
 };
-
-function closeTopicsPanel() {
-  topicsCtrl.close();
-  buildStaticControls();
-  stepFrame(true);
-}
-
-function saveLessonSimState() {
-  if (state.savedSimStateBeforeLesson) return;
-  state.savedSimStateBeforeLesson = {
-    preset: state.preset,
-    u: state.u,
-    theta: state.theta,
-    h0: state.h0,
-    wall: state.wall,
-    wallX: state.wallX,
-    wallH: state.wallH,
-    compareAngles: state.compareAngles,
-    compareMoon: state.compareMoon,
-    dropSphere: state.dropSphere,
-    showRoots: state.showRoots,
-    showLine: state.showLine,
-    showPins: state.showPins,
-    view: state.view,
-    playing: state.playing,
-    mobHudTab: state.mobHudTab,
-  };
-}
-
-function openLessonPanel(sceneIdx = 0) {
-  if (state.topicsOpen) topicsCtrl.close();
-  if (state.quizOpen) closeQuiz();
-  saveLessonSimState();
-  stageWrap.classList.add('lesson-active');
-  window.__labApi.setState({
-    preset: 'range45',
-    u: 28,
-    theta: 45,
-    h0: 0,
-    wall: false,
-    compareAngles: true,
-    compareMoon: false,
-    showLine: false,
-    showPins: false,
-    view: '2d',
-    playing: false,
-  });
-  lessonCtrl.open(sceneIdx);
-  buildStaticControls();
-  stepFrame(true);
-}
-
-function closeLessonPanel() {
-  lessonCtrl.close();
-  stageWrap.classList.remove('lesson-active');
-  if (state.savedSimStateBeforeLesson) {
-    Object.assign(state, state.savedSimStateBeforeLesson);
-    state.savedSimStateBeforeLesson = null;
-    scene3d.setCameraView(state.view);
-    syncSlidersDOM();
-  }
-  buildStaticControls();
-  stepFrame(true);
-}
-
-document.getElementById('btn-lesson').onclick = () => {
-  if (state.lessonOpen) closeLessonPanel();
-  else openLessonPanel(0);
-};
-document.getElementById('lesson-close').onclick = closeLessonPanel;
-
-document.getElementById('btn-topics').onclick = () => {
-  if (state.lessonOpen) closeLessonPanel();
-  if (state.topicsOpen) {
-    closeTopicsPanel();
-  } else {
-    topicsCtrl.open(state.activeTopic);
-    buildStaticControls();
-    stepFrame(true);
-  }
-};
-document.getElementById('topics-close').onclick = closeTopicsPanel;
 
 document.getElementById('btn-pins').onclick = () => {
   state.showPins = !state.showPins;
@@ -921,6 +773,29 @@ document.getElementById('btn-pins').onclick = () => {
 };
 
 document.getElementById('pin-d-close').onclick = () => openPin(null);
+
+// Cannon Cart Accel & Frame Buttons
+const setCartAccel = (acc) => {
+  state.cartAccel = acc;
+  buildStaticControls();
+  stepFrame(true);
+};
+document.getElementById('btn-cart-a0').onclick = () => setCartAccel(0);
+document.getElementById('btn-cart-apos').onclick = () => setCartAccel(2);
+document.getElementById('btn-cart-aneg').onclick = () => setCartAccel(-2);
+
+document.getElementById('btn-cart-ground').onclick = () => {
+  state.cartFrame = 'ground';
+  state.view = '2d';
+  scene3d.setCameraView('2d');
+  buildStaticControls();
+  stepFrame(true);
+};
+document.getElementById('btn-cart-trolley').onclick = () => {
+  state.cartFrame = 'trolley';
+  buildStaticControls();
+  stepFrame(true);
+};
 
 const openQuizIdx = (idx) => {
   if (!state.quizOpen) {
@@ -971,42 +846,20 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (state.quizOpen) {
       closeQuiz();
-    } else if (state.lessonOpen) {
-      closeLessonPanel();
-      document.getElementById('btn-lesson').focus();
-    } else if (state.topicsOpen) {
-      closeTopicsPanel();
-      document.getElementById('btn-topics').focus();
     } else if (state.activePinId) {
       openPin(null);
     }
   }
 });
 
-['u', 'theta', 'h0', 'wallX', 'wallH', 'lineM', 'lineD'].forEach((k) => {
+['u', 'theta', 'h0', 'wallX', 'wallH', 'lineM', 'lineD', 'cartVx', 'cartVy'].forEach((k) => {
   document.getElementById(`sl-${k}`).oninput = (e) => {
     state[k] = Number(e.target.value);
     syncSlidersDOM();
-    markDirty(true);
+    markDirty();
     stepFrame(false);
   };
 });
-
-document.getElementById('btn-cts').onclick = () => {
-  state.showCts = !state.showCts;
-  buildStaticControls();
-  stepFrame(false);
-};
-document.getElementById('cts-tab-cts').onclick = () => {
-  state.ctsTab = 'cts';
-  buildStaticControls();
-  stepFrame(false);
-};
-document.getElementById('cts-tab-locus').onclick = () => {
-  state.ctsTab = 'locus';
-  buildStaticControls();
-  stepFrame(false);
-};
 
 document.getElementById('btn-snap-tan').onclick = () => {
   const m = computeMetrics(state);
@@ -1095,16 +948,6 @@ window.__labApi = {
         return { id, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       }),
   renderNow: () => stepFrame(true),
-  openTopic: (tabId) => {
-    topicsCtrl.open(tabId || state.activeTopic);
-    buildStaticControls();
-    stepFrame(true);
-  },
-  closeTopics: () => closeTopicsPanel(),
-  openLesson: (sceneIdx = 0) => openLessonPanel(sceneIdx),
-  closeLesson: () => closeLessonPanel(),
-  setLessonStretch: (s) => lessonCtrl.setStretch(s),
-  setLessonH0: (h0Val) => lessonCtrl.setH0Trap(h0Val),
 };
 
 // Non-Blocking Boot & Idle-Friendly Loop

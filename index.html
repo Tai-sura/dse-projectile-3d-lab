@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="HKDSE 數學二次函數 × 物理拋體運動 3D 互動實驗室：配方法、判別式、二次不等式、直線相切、軌跡方程與地球月球重力對比。" />
-  <meta property="og:title" content="HKDSE 數學 × 物理 · 3D 拋體實驗室" />
-  <meta property="og:description" content="以 3D 互動視覺化打通 HKDSE 二次函數、判別式、直線相切與拋體運動力學。" />
+  <meta name="description" content="HKDSE 物理拋體運動 × 判別式 Δ 3D 互動實驗室：涵蓋 2025 DSE 炮彈飛車（Part a/b/c 與等速／加速／減速對照）、高牆判別式 Δ_w、直線相切 Δ_ℓ、30°/60° 互餘角及地球 vs 月球重力。" />
+  <meta property="og:title" content="HKDSE 物理 × 判別式 · 3D 拋體實驗室" />
+  <meta property="og:description" content="以 3D 互動視覺化掌握 HKDSE 拋體運動核心（2025 DSE Q.2 炮彈飛車、KE/PE 能量、速度向量）與數學判別式 Δ。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23040711'/><path d='M10 50 Q32 8 54 50' fill='none' stroke='%23fbbf24' stroke-width='5' stroke-linecap='round'/><circle cx='32' cy='29' r='5' fill='%2338bdf8'/></svg>" />
-  <title>HKDSE 數學 × 物理 · 3D 拋體實驗室</title>
+  <title>HKDSE 物理 × 判別式 · 3D 拋體實驗室</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;600;700;800;900&family=Noto+Serif+HK:ital,wght@0,600;1,600;1,700&display=swap" rel="stylesheet" />
   <style>
 :root {
       --bg: #040711;
-      --glass: rgba(8, 15, 32, 0.84);
-      --glass-strong: rgba(6, 11, 24, 0.94);
+      --glass: rgba(8, 15, 32, 0.86);
+      --glass-strong: rgba(6, 11, 24, 0.95);
       --border: rgba(96, 165, 250, 0.28);
       --gold: #fbbf24;
       --cyan: #38bdf8;
@@ -50,6 +50,7 @@
       height: 100dvh;
       position: relative;
     }
+
     /* TOP BAR */
     .topbar {
       display: flex;
@@ -57,7 +58,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 9px 14px;
+      padding: 8px 14px;
       background: var(--glass-strong);
       border-bottom: 1px solid var(--border);
       z-index: 30;
@@ -68,14 +69,14 @@
       align-items: center;
       gap: 7px;
       font-weight: 800;
-      font-size: 13.5px;
+      font-size: 14px;
       color: #fde68a;
     }
     .brand-dot {
       width: 10px;
       height: 10px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--cyan), var(--gold));
+      background: linear-gradient(135deg, var(--gold), var(--cyan));
       box-shadow: 0 0 12px var(--gold);
     }
     .lens-group {
@@ -95,9 +96,9 @@
       border-radius: 999px;
       cursor: pointer;
     }
-    .lens-btn.active[data-lens="maths"] { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.6); }
     .lens-btn.active[data-lens="physics"] { background: rgba(251, 191, 36, 0.22); color: #fde68a; box-shadow: inset 0 0 0 1px rgba(251,191,36,0.65); }
-    .lens-btn.active[data-lens="fusion"] { background: linear-gradient(90deg, rgba(56,189,248,0.28), rgba(251,191,36,0.28)); color: #fff; box-shadow: inset 0 0 0 1px rgba(251,191,36,0.75); }
+    .lens-btn.active[data-lens="maths"] { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.6); }
+    .lens-btn.active[data-lens="fusion"] { background: linear-gradient(90deg, rgba(251,191,36,0.28), rgba(56,189,248,0.28)); color: #fff; box-shadow: inset 0 0 0 1px rgba(251,191,36,0.75); }
     .top-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .pill-btn {
       border: 1px solid var(--border);
@@ -129,7 +130,7 @@
       min-width: 0;
       width: 100%;
       height: 100%;
-      min-height: 280px;
+      min-height: 260px;
       overflow: hidden;
     }
     #gl-canvas {
@@ -141,7 +142,7 @@
     }
     #gl-canvas:active { cursor: grabbing; }
 
-    /* Dual HUD Cards */
+    /* Physics-First Dual HUD */
     .hud-grid {
       position: absolute;
       top: 10px;
@@ -160,29 +161,37 @@
       backdrop-filter: blur(12px);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 9px 12px;
-      width: 345px;
-      max-width: calc(50% - 6px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      padding: 10px 13px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
     }
-    .hud-card.physics { border-color: rgba(251, 191, 36, 0.35); }
-    .hud-card.dimmed { opacity: 0.35; }
+    .hud-card.physics {
+      width: 420px;
+      max-width: calc(58% - 6px);
+      border-color: rgba(251, 191, 36, 0.48);
+      box-shadow: 0 12px 34px rgba(251, 191, 36, 0.08), 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    .hud-card.maths {
+      width: 295px;
+      max-width: calc(42% - 6px);
+      padding: 8px 11px;
+    }
+    .hud-card.dimmed { opacity: 0.34; }
     .hud-title {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 800;
-      margin-bottom: 5px;
+      margin-bottom: 6px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
     }
-    .hud-card.maths .hud-title { color: var(--cyan); }
-    .hud-card.physics .hud-title { color: var(--gold); }
+    .hud-card.physics .hud-title { color: var(--gold); font-size: 13px; }
+    .hud-card.maths .hud-title { color: var(--cyan); font-size: 11.5px; }
     .formula-line {
       font-family: 'Noto Serif HK', 'PingFang HK', serif;
       font-style: italic;
       font-size: 12.5px;
-      line-height: 1.38;
+      line-height: 1.4;
       color: #f8fafc;
       margin: 3px 0;
       overflow-wrap: anywhere;
@@ -192,24 +201,27 @@
       display: flex;
       justify-content: space-between;
       gap: 8px;
-      font-size: 12px;
+      font-size: 12.5px;
       color: #cbd5e1;
-      margin-top: 3px;
+      margin-top: 4px;
     }
-    .kv-val { font-weight: 700; color: #fde68a; font-variant-numeric: tabular-nums; text-align: right; }
+    .kv-val { font-weight: 800; color: #fde68a; font-variant-numeric: tabular-nums; text-align: right; }
     .delta-badge {
       margin-top: 6px;
       padding: 5px 8px;
       border-radius: 8px;
       font-size: 11.5px;
       font-weight: 700;
-      line-height: 1.35;
+      line-height: 1.38;
       text-align: center;
     }
     .delta-badge.ok { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.45); }
     .delta-badge.graze { background: rgba(251, 191, 36, 0.18); color: #fde68a; border: 1px solid rgba(251,191,36,0.55); }
     .delta-badge.bad { background: rgba(251, 113, 133, 0.18); color: #fda4af; border: 1px solid rgba(251,113,133,0.5); }
     .delta-badge.beyond { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.5); }
+    .line-badge { background: rgba(232, 121, 249, 0.15); color: #f5d0fe; border: 1px solid rgba(232, 121, 249, 0.5); }
+    .line-badge.tan { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.6); }
+    .line-badge.none { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.45); }
 
     .warn-strip {
       margin-top: 5px;
@@ -224,77 +236,53 @@
     }
     .warn-strip.show { display: block; }
 
-    .sign-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-    .sign-chip {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: rgba(56, 189, 248, 0.12);
-      color: #bae6fd;
-      border: 1px solid rgba(56, 189, 248, 0.30);
-    }
-    .sign-chip.zero { background: rgba(251, 191, 36, 0.14); color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
-    .sign-chip.neg { background: rgba(251, 113, 133, 0.14); color: #fecdd3; border-color: rgba(251, 113, 133, 0.4); }
-    .cts-toggle {
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      background: rgba(15, 23, 42, 0.88);
-      color: #7dd3fc;
-      font: 700 10.5px 'Noto Sans HK', 'PingFang HK', sans-serif;
-      padding: 2px 7px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .cts-toggle.active { background: rgba(56, 189, 248, 0.24); color: #fff; }
-    .cts-box {
-      display: none;
-      margin-top: 5px;
-      padding: 6px 8px;
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.90);
-      border: 1px solid rgba(56, 189, 248, 0.32);
-      font-family: 'Noto Serif HK', 'PingFang HK', serif;
-      font-size: 11px;
-      line-height: 1.48;
-      color: #e2e8f0;
-    }
-    .cts-box.open { display: block; }
-    .cts-tabs { display: flex; gap: 4px; margin-bottom: 5px; font-family: 'Noto Sans HK', sans-serif; }
-    .cts-tab {
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: rgba(15, 23, 42, 0.85);
-      color: #94a3b8;
-      font: 700 10px 'Noto Sans HK', sans-serif;
-      padding: 2px 7px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .cts-tab.active { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #e0f2fe; }
-    .cts-content { overflow-wrap: anywhere; }
-    .domain-row { font-size: 10.5px; color: #94a3b8; margin-top: 4px; }
-    .lo-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-    .lo-tag {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-    }
-    .lo-tag.core { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
-    .lo-tag.ks3 { background: rgba(251, 191, 36, 0.14); color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
-    .lo-tag.m2 { background: rgba(249, 115, 22, 0.16); color: #fdba74; border-color: rgba(249, 115, 22, 0.45); }
-    .lo-tag.phy { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
-    .vieta-row { font-size: 11px; color: #a7f3d0; margin-top: 4px; font-weight: 600; display: none; }
-    .vieta-row.show { display: block; }
-    .line-badge { background: rgba(232, 121, 249, 0.15); color: #f5d0fe; border: 1px solid rgba(232, 121, 249, 0.5); }
-    .line-badge.tan { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.6); }
-    .line-badge.none { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.45); }
-
-    .energy-title { font-size: 11px; color: #94a3b8; margin-top: 5px; font-weight: 700; }
-    .energy-bars { margin-top: 3px; display: flex; flex-direction: column; gap: 3px; }
-    .ebar-row { display: grid; grid-template-columns: 62px 1fr 48px; align-items: center; gap: 6px; font-size: 11px; }
-    .ebar-track { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+    .energy-title { font-size: 11.5px; color: #7dd3fc; margin-top: 7px; font-weight: 700; }
+    .energy-bars { margin-top: 4px; display: flex; flex-direction: column; gap: 4px; }
+    .ebar-row { display: grid; grid-template-columns: 62px 1fr 56px; align-items: center; gap: 6px; font-size: 11.5px; }
+    .ebar-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
     .ebar-fill { height: 100%; border-radius: 99px; }
+
+    /* 2025 DSE Q.2 Cannon Cart Box */
+    .cart-box {
+      display: none;
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .cart-box.show { display: block; }
+    .cart-box-title { font-size: 11.5px; font-weight: 800; color: #6ee7b7; margin-bottom: 5px; }
+    .cart-ctrl-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+    .mini-btn {
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.88);
+      color: #cbd5e1;
+      font: 700 10.5px 'Noto Sans HK', sans-serif;
+      padding: 3px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .mini-btn.active { border-color: var(--emerald); background: rgba(52, 211, 153, 0.2); color: #a7f3d0; }
+    .mini-btn.frame.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.2); color: #e0f2fe; }
+    .cart-sync {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .cart-abc {
+      margin-top: 5px;
+      font-size: 11px;
+      line-height: 1.44;
+      color: #e2e8f0;
+      background: rgba(4, 7, 17, 0.55);
+      border-radius: 8px;
+      padding: 5px 8px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
 
     /* 3D Pins Layer */
     #pins-layer {
@@ -342,6 +330,10 @@
     .pin-drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     .pin-drawer-title { font-size: 14.5px; font-weight: 800; color: #fde68a; }
     .pin-close { background: none; border: 0; color: #94a3b8; font-size: 18px; cursor: pointer; }
+    .lo-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .lo-tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; }
+    .lo-tag.core { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
+    .lo-tag.phy { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
     .pin-formula { font-family: 'Noto Serif HK', 'PingFang HK', serif; font-style: italic; font-size: 13px; color: #7dd3fc; background: rgba(56,189,248,0.1); padding: 6px 9px; border-radius: 8px; margin-bottom: 7px; overflow-wrap: anywhere; }
     .pin-sec-lbl { font-size: 11.5px; font-weight: 800; margin-top: 5px; }
     .pin-sec-txt { font-size: 12.5px; line-height: 1.42; color: #e2e8f0; margin-top: 2px; }
@@ -442,138 +434,6 @@
     .quiz-summary-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.8); font-size: 12px; }
     .quiz-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
 
-    /* CORE TOPICS WORKBENCH DRAWER */
-    .topics-panel {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      width: min(445px, calc(100% - 20px));
-      max-height: calc(100% - 20px);
-      display: none;
-      flex-direction: column;
-      background: rgba(6, 12, 26, 0.95);
-      backdrop-filter: blur(18px);
-      border: 1.5px solid rgba(56, 189, 248, 0.55);
-      border-radius: 16px;
-      padding: 11px 13px;
-      z-index: 28;
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
-    }
-    .topics-panel.open { display: flex; }
-    .topics-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
-    .topics-title { font-size: 13.5px; font-weight: 800; color: #7dd3fc; }
-    .topics-tabs { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 5px; margin-bottom: 7px; flex-shrink: 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
-    .topic-tab {
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: rgba(15, 23, 42, 0.85);
-      color: #cbd5e1;
-      font: 700 11px 'Noto Sans HK', sans-serif;
-      padding: 4px 9px;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .topic-tab.active { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #fff; }
-    .topics-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
-    .tp-badge-row { display: flex; flex-wrap: wrap; gap: 4px; }
-    .tp-card { background: rgba(15, 23, 42, 0.76); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 11px; padding: 9px 10px; }
-    .tp-sec-title { font-size: 12px; font-weight: 800; color: #fde68a; margin-bottom: 6px; }
-    .tp-svg { width: 100%; height: auto; background: rgba(4, 7, 17, 0.65); border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.2); display: block; margin-bottom: 6px; }
-    .tp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #e2e8f0; margin-top: 4px; }
-    .tp-btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-    .tp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px; }
-    .tp-grid-2 label, .tp-sliders label { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(4, 7, 17, 0.55); padding: 4px 7px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.18); font-size: 11.5px; }
-    .tp-grid-2 input[type="number"] { width: 64px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(96, 165, 250, 0.35); border-radius: 5px; color: #fde68a; font-weight: 700; padding: 2px 5px; }
-    .tp-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
-    .tp-sliders input[type="range"] { width: 88px; }
-    .tp-mono { font-family: 'Noto Serif HK', 'PingFang HK', serif; font-size: 11.5px; line-height: 1.5; color: #e2e8f0; margin-top: 6px; background: rgba(4, 7, 17, 0.55); padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.16); overflow-wrap: anywhere; }
-    .tp-result { margin-top: 6px; padding: 6px 8px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: rgba(52, 211, 153, 0.16); color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.45); }
-    .tp-result.warn { background: rgba(251, 191, 36, 0.16); color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
-    .tp-result.bad { background: rgba(251, 113, 133, 0.16); color: #fecdd3; border-color: rgba(251, 113, 133, 0.45); }
-    .tp-hint { font-size: 11px; color: #94a3b8; line-height: 1.45; margin-top: 4px; }
-    .tp-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
-    .tp-table th, .tp-table td { border-bottom: 1px solid rgba(148, 163, 184, 0.16); padding: 3px 5px; text-align: right; }
-    .tp-table th:first-child, .tp-table td:first-child { text-align: center; }
-    .tp-table th { color: #7dd3fc; }
-
-    /* MANIM-STYLE 30/45/60 INTERACTIVE LESSON THEATER */
-    .stage-wrap.lesson-active #hud-grid { display: none; }
-    .pill-btn.lesson-btn { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; background: rgba(16, 185, 129, 0.14); }
-    .pill-btn.lesson-btn.active { background: rgba(52, 211, 153, 0.25); color: #fff; }
-    .lesson-panel {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      width: min(475px, calc(100% - 20px));
-      max-height: calc(100% - 20px);
-      display: none;
-      flex-direction: column;
-      background: rgba(5, 10, 22, 0.96);
-      backdrop-filter: blur(20px);
-      border: 1.5px solid rgba(52, 211, 153, 0.55);
-      border-radius: 16px;
-      padding: 11px 13px;
-      z-index: 29;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
-    }
-    .lesson-panel.open { display: flex; }
-    .lesson-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
-    .lesson-title { font-size: 13.5px; font-weight: 800; color: #6ee7b7; }
-    .lesson-u-badge { font-size: 11px; color: #7dd3fc; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .lesson-stepper { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 5px; flex-shrink: 0; }
-    .ls-step-btn {
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: rgba(15, 23, 42, 0.85);
-      color: #cbd5e1;
-      font: 700 10.5px 'Noto Sans HK', sans-serif;
-      padding: 3px 8px;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .ls-step-btn.active { background: rgba(52, 211, 153, 0.22); border-color: var(--emerald); color: #fff; }
-    .lesson-progress { height: 3px; background: rgba(148, 163, 184, 0.18); border-radius: 99px; overflow: hidden; margin-bottom: 7px; flex-shrink: 0; }
-    .lesson-progress-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #fbbf24, #34d399); transition: width 260ms ease; }
-    .lesson-stage { overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 2px; flex: 1; }
-    .mn-card { background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 11px; padding: 8px 10px; }
-    .mn-heading { font-size: 12px; font-weight: 800; color: #fde68a; margin-bottom: 5px; }
-    .mn-row-tag { font-size: 11px; color: #cbd5e1; margin-bottom: 2px; }
-    .mn-eq { font-family: 'Noto Serif HK', 'PingFang HK', serif; font-size: 12px; line-height: 1.55; color: #f8fafc; overflow-wrap: anywhere; }
-    .mn-frac { font-size: 11px; color: #cbd5e1; opacity: 0.9; display: inline-block; margin-left: 6px; }
-    .mn-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,0.08); color: #e2e8f0; }
-    .c30 { color: #38bdf8; }
-    .c45 { color: #fbbf24; }
-    .c60 { color: #34d399; }
-    .cfac { color: #fb7185; font-weight: 900; text-shadow: 0 0 10px rgba(251, 113, 133, 0.45); }
-    .mn-focus-box {
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(251, 191, 36, 0.12);
-      border: 1.5px solid rgba(251, 191, 36, 0.65);
-      color: #fef3c7;
-      font-size: 12px;
-      line-height: 1.5;
-      font-weight: 700;
-      animation: mnGlowPulse 2.4s ease-in-out infinite;
-    }
-    @keyframes mnFadeSlide {
-      from { opacity: 0; transform: translateY(7px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes mnGlowPulse {
-      0%, 100% { box-shadow: 0 0 0 rgba(251, 191, 36, 0); }
-      50% { box-shadow: 0 0 16px rgba(251, 191, 36, 0.28); }
-    }
-    .mn-step { opacity: 0; animation: mnFadeSlide 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards; animation-delay: calc(var(--d, 0) * 110ms); }
-    @media (prefers-reduced-motion: reduce) {
-      .mn-step { opacity: 1; animation: none; }
-      .mn-focus-box { animation: none; }
-    }
-    .lesson-foot { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.18); flex-wrap: wrap; flex-shrink: 0; }
-    .lesson-u-bar { display: flex; gap: 5px; align-items: center; margin-bottom: 5px; flex-wrap: wrap; }
-
     .mob-hud-tabs { display: none; gap: 5px; pointer-events: auto; }
     .mob-tab {
       border: 1px solid var(--border);
@@ -596,7 +456,7 @@
       .stage-wrap { min-height: 160px; }
       .hud-grid { flex-direction: column; gap: 4px; top: 6px; left: 6px; right: 6px; }
       .mob-hud-tabs { display: flex; }
-      .hud-card { width: 100%; max-width: 100%; max-height: 27dvh; overflow-y: auto; padding: 6px 9px; border-radius: 10px; }
+      .hud-card.physics, .hud-card.maths { width: 100%; max-width: 100%; max-height: 28dvh; overflow-y: auto; padding: 6px 9px; border-radius: 10px; }
       .hud-card.mob-hide { display: none !important; }
       .hud-title { font-size: 11px; margin-bottom: 2px; }
       .formula-line { font-size: 11.5px; margin: 1px 0; }
@@ -609,8 +469,6 @@
       .t-readout { min-width: auto; font-size: 10.5px; }
       .sliders-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
       .quiz-opts { grid-template-columns: 1fr; }
-      .topics-panel, .lesson-panel { top: 6px; right: 6px; left: 6px; width: auto; max-height: calc(100% - 12px); }
-      .tp-sliders { grid-template-columns: 1fr; }
     }
 
     @media (max-height: 540px) {
@@ -621,7 +479,7 @@
       .stage-wrap { min-height: 120px; }
       .hud-grid { flex-direction: column; gap: 4px; top: 5px; left: 8px; right: 8px; }
       .mob-hud-tabs { display: flex; }
-      .hud-card { width: min(440px, 100%); max-width: 100%; padding: 5px 9px; border-radius: 10px; }
+      .hud-card.physics, .hud-card.maths { width: min(440px, 100%); max-width: 100%; max-height: 34dvh; overflow-y: auto; padding: 5px 9px; border-radius: 10px; }
       .hud-card.mob-hide { display: none !important; }
       .hud-title { font-size: 11px; margin-bottom: 2px; }
       .formula-line { font-size: 11px; margin: 1px 0; }
@@ -647,15 +505,13 @@
     <header class="topbar">
       <div class="brand"><span class="brand-dot"></span><span id="lbl-brand"></span></div>
       <div class="lens-group">
-        <button class="lens-btn" data-lens="maths" id="btn-lens-maths"></button>
         <button class="lens-btn" data-lens="physics" id="btn-lens-physics"></button>
+        <button class="lens-btn" data-lens="maths" id="btn-lens-maths"></button>
         <button class="lens-btn active" data-lens="fusion" id="btn-lens-fusion"></button>
       </div>
       <div class="top-actions">
         <button type="button" class="pill-btn active" id="btn-pins"></button>
         <button type="button" class="pill-btn" id="btn-lang"></button>
-        <button type="button" class="pill-btn lesson-btn" id="btn-lesson" aria-expanded="false" aria-controls="lesson-panel"></button>
-        <button type="button" class="pill-btn" id="btn-topics" aria-expanded="false" aria-controls="topics-panel"></button>
         <button type="button" class="pill-btn quiz" id="btn-quiz"></button>
       </div>
     </header>
@@ -667,34 +523,11 @@
 
       <div class="hud-grid" id="hud-grid">
         <div class="mob-hud-tabs" id="mob-hud-tabs">
-          <button class="mob-tab active" data-mtab="maths" id="mtab-maths"></button>
-          <button class="mob-tab" data-mtab="physics" id="mtab-physics"></button>
+          <button class="mob-tab active" data-mtab="physics" id="mtab-physics"></button>
+          <button class="mob-tab" data-mtab="maths" id="mtab-maths"></button>
           <button class="mob-tab" data-mtab="hide" id="mtab-hide"></button>
         </div>
-        <div class="hud-card maths" id="card-maths">
-          <div class="hud-title">
-            <span id="lbl-hud-maths"></span>
-            <div style="display:flex;align-items:center;gap:6px">
-              <button type="button" class="cts-toggle" id="btn-cts" aria-expanded="false" aria-controls="cts-box"></button>
-              <span id="val-vertex" style="color:#7dd3fc"></span>
-            </div>
-          </div>
-          <div class="formula-line" id="val-quad-std"></div>
-          <div class="formula-line" id="val-quad-vtx"></div>
-          <div class="cts-box" id="cts-box">
-            <div class="cts-tabs">
-              <button type="button" class="cts-tab active" id="cts-tab-cts"></button>
-              <button type="button" class="cts-tab" id="cts-tab-locus"></button>
-            </div>
-            <div class="cts-content" id="cts-content"></div>
-          </div>
-          <div class="sign-chips" id="sign-chips"></div>
-          <div class="domain-row" id="val-domain-range"></div>
-          <div class="vieta-row" id="val-roots-vieta"></div>
-          <div class="delta-badge ok" id="val-delta-badge" aria-live="polite" style="display:none"></div>
-          <div class="delta-badge line-badge" id="val-line-badge" aria-live="polite" style="display:none"></div>
-          <div class="warn-strip" id="warn-h0-angles"></div>
-        </div>
+
         <div class="hud-card physics" id="card-physics">
           <div class="hud-title"><span id="lbl-hud-physics"></span><span id="val-range-top" style="color:#fde68a"></span></div>
           <div class="kv-row"><span id="lbl-t-h"></span><span class="kv-val" id="val-t-h"></span></div>
@@ -705,8 +538,34 @@
             <div class="ebar-row"><span id="lbl-ke"></span><div class="ebar-track"><div class="ebar-fill" id="bar-ke" style="background:#38bdf8;width:50%"></div></div><span class="kv-val" id="val-ke"></span></div>
             <div class="ebar-row"><span id="lbl-pe"></span><div class="ebar-track"><div class="ebar-fill" id="bar-pe" style="background:#fbbf24;width:50%"></div></div><span class="kv-val" id="val-pe"></span></div>
           </div>
+          <div class="cart-box" id="cart-box">
+            <div class="cart-box-title" id="lbl-cart-title"></div>
+            <div class="cart-ctrl-row">
+              <button type="button" class="mini-btn active" id="btn-cart-a0"></button>
+              <button type="button" class="mini-btn" id="btn-cart-apos"></button>
+              <button type="button" class="mini-btn" id="btn-cart-aneg"></button>
+            </div>
+            <div class="cart-ctrl-row">
+              <button type="button" class="mini-btn frame active" id="btn-cart-ground"></button>
+              <button type="button" class="mini-btn frame" id="btn-cart-trolley"></button>
+            </div>
+            <div class="cart-sync" id="val-cart-sync"></div>
+            <div class="delta-badge ok" id="val-cart-status" aria-live="polite"></div>
+            <div class="cart-abc" id="val-cart-abc"></div>
+          </div>
           <div class="warn-strip" id="warn-wall-impact"></div>
           <div class="delta-badge ok" id="moon-compare-badge" style="display:none"></div>
+        </div>
+
+        <div class="hud-card maths" id="card-maths">
+          <div class="hud-title">
+            <span id="lbl-hud-maths"></span>
+            <span id="val-vertex" style="color:#7dd3fc"></span>
+          </div>
+          <div class="formula-line" id="val-quad-std"></div>
+          <div class="delta-badge ok" id="val-delta-badge" aria-live="polite" style="display:none"></div>
+          <div class="delta-badge line-badge" id="val-line-badge" aria-live="polite" style="display:none"></div>
+          <div class="warn-strip" id="warn-h0-angles"></div>
         </div>
       </div>
 
@@ -724,42 +583,6 @@
         <div class="pin-sec-lbl" id="pin-d-trap-lbl" style="color:#fb7185"></div>
         <div class="pin-sec-txt" id="pin-d-trap"></div>
       </div>
-
-      <aside class="topics-panel" id="topics-panel" role="dialog" aria-modal="false" aria-labelledby="topics-title">
-        <div class="topics-head">
-          <div class="topics-title" id="topics-title"></div>
-          <button type="button" class="pin-close" id="topics-close" aria-label="關閉專題面板">✕</button>
-        </div>
-        <div class="topics-tabs" id="topics-tabs"></div>
-        <div class="topics-body" id="topics-body"></div>
-      </aside>
-
-      <aside class="lesson-panel" id="lesson-panel" role="dialog" aria-modal="false" aria-labelledby="lesson-title">
-        <div class="lesson-head">
-          <div>
-            <div class="lesson-title" id="lesson-title"></div>
-            <div class="lesson-u-badge" id="lesson-u-badge"></div>
-          </div>
-          <button type="button" class="pin-close" id="lesson-close" aria-label="關閉動畫課面板">✕</button>
-        </div>
-        <div class="lesson-u-bar">
-          <button type="button" class="ls-step-btn active" id="ls-u28"></button>
-          <button type="button" class="ls-step-btn" id="ls-u22"></button>
-        </div>
-        <div class="lesson-stepper" id="lesson-stepper"></div>
-        <div class="lesson-progress"><div class="lesson-progress-fill" id="lesson-progress-fill" style="width:16.6%"></div></div>
-        <div class="lesson-stage" id="lesson-stage"></div>
-        <div class="lesson-foot">
-          <div style="display:flex;gap:5px">
-            <button type="button" class="pill-btn" id="ls-prev"></button>
-            <button type="button" class="pill-btn" id="ls-next"></button>
-          </div>
-          <div style="display:flex;gap:5px">
-            <button type="button" class="pill-btn" id="ls-replay"></button>
-            <button type="button" class="pill-btn quiz" id="ls-auto"></button>
-          </div>
-        </div>
-      </aside>
 
       <div class="quiz-overlay" id="quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
         <div class="quiz-card">
@@ -793,17 +616,25 @@
         <div class="toggle-strip" id="toggle-strip"></div>
       </div>
       <div class="sliders-grid">
-        <div class="slider-item">
+        <div class="slider-item" id="item-u">
           <div class="slider-head"><label for="sl-u" id="lbl-u"></label><b id="num-u"></b></div>
           <input type="range" id="sl-u" min="6" max="34" step="0.5" value="28" />
         </div>
-        <div class="slider-item">
+        <div class="slider-item" id="item-theta">
           <div class="slider-head"><label for="sl-theta" id="lbl-theta"></label><b id="num-theta"></b></div>
           <input type="range" id="sl-theta" min="0" max="90" step="1" value="45" />
         </div>
-        <div class="slider-item">
+        <div class="slider-item" id="item-h0">
           <div class="slider-head"><label for="sl-h0" id="lbl-h0"></label><b id="num-h0"></b></div>
           <input type="range" id="sl-h0" min="0" max="20" step="0.5" value="0" />
+        </div>
+        <div class="slider-item" id="item-cart-vx" style="display:none">
+          <div class="slider-head"><label for="sl-cartVx" id="lbl-cartVx"></label><b id="num-cartVx"></b></div>
+          <input type="range" id="sl-cartVx" min="1" max="5" step="0.5" value="2" />
+        </div>
+        <div class="slider-item" id="item-cart-vy" style="display:none">
+          <div class="slider-head"><label for="sl-cartVy" id="lbl-cartVy"></label><b id="num-cartVy"></b></div>
+          <input type="range" id="sl-cartVy" min="2" max="10" step="0.5" value="5" />
         </div>
         <div class="slider-item" id="item-wall-x" style="display:none">
           <div class="slider-head"><label for="sl-wallX" id="lbl-wallX"></label><b id="num-wallX"></b></div>
