@@ -653,7 +653,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   projLvlLine.computeLineDistances();
   cartGroup.add(projLvlLine);
   const projLbl = makeSpriteLabel('發射水平線 y=0 (P)', '#7dd3fc', 1.12, 22, true);
-  projLbl.position.set(2.55, -0.14, 0.02);
+  projLbl.position.set(1.22, -0.14, 0.02);
   cartGroup.add(projLbl);
 
   // Moving Trolley Lane Group (shifted to z = +0.42 when comparing oblique, or z = 0 solo)
@@ -1618,7 +1618,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         const maxX = Math.max(2.35, Math.max(m.range, m.cart.endX) + 0.35);
         const maxY = Math.max(1.5, m.k + 1.25);
         const asp = Math.max(0.45, camera.aspect);
-        const shiftX = asp >= 1.15 ? 0.30 : 0.46;
+        const shiftX = asp >= 1.15 ? 0.68 : 0.46;
         camState.target.set(maxX * shiftX, (m.k - 0.72) * 0.50, 0);
         const fitW = (maxX * 1.12) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
         const fitH = (maxY * 1.20) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
@@ -1762,10 +1762,10 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
         camState.dist = 28;
       } else if ((camState.view === 'horizHero' || (state.preset === 'horiz' && camState.view === '3d')) && asp >= 1.15) {
-        camState.target.set(maxSpanX * 0.40, maxSpanY * 0.84, 0);
-        const fitW = (maxSpanX * 1.22) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
-        const fitH = (maxSpanY * 2.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
-        camState.dist = clamp(Math.max(fitW, fitH, 30), 24, 340);
+        camState.target.set(maxSpanX * 0.55, maxSpanY * 0.62, 0);
+        const fitW = (maxSpanX * 1.18) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+        const fitH = (maxSpanY * 1.65) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
+        camState.dist = clamp(Math.max(fitW, fitH, 28), 24, 340);
       } else if (camState.view !== 'custom') {
         camState.target.set(maxSpanX * 0.48, maxSpanY * 0.54, 0);
         const fitW = (maxSpanX * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);

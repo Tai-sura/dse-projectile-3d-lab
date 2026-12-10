@@ -45,6 +45,9 @@ const state = {
   playing: true,
   speedMult: 0.5,
   showPins: true,
+  showPhyCard: true,
+  showMathCard: true,
+  hudPos: { physics: null, maths: null },
   mobHudTab: 'physics',
   activePinId: null,
   quizOpen: false,
@@ -66,6 +69,51 @@ let pinEls = {};
 
 let lastStageW = 0;
 let lastStageH = 0;
+let topHudZ = 20;
+const HUD_CARDS = {
+  physics: () => document.getElementById('card-physics'),
+  maths: () => document.getElementById('card-maths'),
+};
+
+function isCompactViewport() {
+  return window.innerWidth <= 640 || window.innerHeight <= 540;
+}
+
+function applyHudCardPosition(key) {
+  const card = HUD_CARDS[key]?.();
+  if (!card) return;
+  const compact = isCompactViewport();
+  const pos = state.hudPos[key];
+  const stRect = stageWrap.getBoundingClientRect();
+  if (!pos || compact || state.summaryMode) {
+    card.classList.remove('is-dragged');
+    card.style.left = '';
+    card.style.top = '';
+    card.style.zIndex = '';
+    if (compact || state.summaryMode) {
+      card.style.maxHeight = '';
+    } else if (getComputedStyle(card).display !== 'none') {
+      const cTop = card.getBoundingClientRect().top;
+      card.style.maxHeight = `${Math.max(150, Math.floor(stRect.bottom - cTop - 10))}px`;
+    }
+    return;
+  }
+  const hudRect = document.getElementById('hud-grid').getBoundingClientRect();
+  const cardW = card.offsetWidth || 320;
+  const cardH = card.offsetHeight || 120;
+  const maxX = Math.max(8, stRect.width - cardW - 8);
+  const maxY = Math.max(8, stRect.height - cardH - 8);
+  const cx = Math.max(8, Math.min(maxX, pos.x));
+  const cy = Math.max(8, Math.min(maxY, pos.y));
+  pos.x = cx;
+  pos.y = cy;
+  card.classList.add('is-dragged');
+  card.style.left = `${(cx - (hudRect.left - stRect.left)).toFixed(1)}px`;
+  card.style.top = `${(cy - (hudRect.top - stRect.top)).toFixed(1)}px`;
+  card.style.maxHeight = `${Math.max(150, Math.floor(stRect.height - cy - 10))}px`;
+  if (!card.style.zIndex) card.style.zIndex = String(++topHudZ);
+}
+
 function syncResize() {
   const rect = stageWrap.getBoundingClientRect();
   const rw = Math.max(260, Math.floor(rect.width));
@@ -76,6 +124,8 @@ function syncResize() {
     scene3d.resize(rw, rh);
     markDirty();
   }
+  applyHudCardPosition('maths');
+  applyHudCardPosition('physics');
 }
 window.addEventListener('resize', syncResize);
 const stageResizeObserver = window.ResizeObserver
@@ -117,6 +167,18 @@ function buildStaticControls() {
   document.getElementById('lbl-assumptions').textContent = txt.assumptions;
   document.getElementById('lbl-hud-maths').textContent = txt.hudMaths;
   document.getElementById('lbl-hud-physics').textContent = txt.hudPhysics;
+  const btnTogPhy = document.getElementById('btn-toggle-phy');
+  const btnTogMath = document.getElementById('btn-toggle-math');
+  const btnResetPos = document.getElementById('btn-reset-hud-pos');
+  const btnHidePhy = document.getElementById('btn-hide-physics');
+  const btnHideMath = document.getElementById('btn-hide-maths');
+  btnTogPhy.textContent = txt.hudCtrl.togglePhy;
+  btnTogMath.textContent = txt.hudCtrl.toggleMath;
+  btnResetPos.textContent = txt.hudCtrl.resetPos;
+  btnHidePhy.setAttribute('aria-label', txt.hudCtrl.hidePhyAria);
+  btnHideMath.setAttribute('aria-label', txt.hudCtrl.hideMathAria);
+  document.getElementById('title-physics').title = txt.hudCtrl.dragTip;
+  document.getElementById('title-maths').title = txt.hudCtrl.dragTip;
   document.getElementById('lbl-ke').textContent = txt.keLbl;
   document.getElementById('lbl-pe').textContent = txt.peLbl;
   document.getElementById('lbl-u').textContent = txt.sliders.u;
@@ -506,6 +568,8 @@ function saveUserSimState() {
     playing: state.playing,
     speedMult: state.speedMult,
     mobHudTab: state.mobHudTab,
+    showPhyCard: state.showPhyCard,
+    showMathCard: state.showMathCard,
   };
 }
 
@@ -534,10 +598,23 @@ function updateHUD(m, sceneDebug) {
   const sumPanel = document.getElementById('summary-panel');
   const cardPhy = document.getElementById('card-physics');
   const cardMat = document.getElementById('card-maths');
+  const hudToggles = document.getElementById('hud-card-toggles');
+  const btnTogPhy = document.getElementById('btn-toggle-phy');
+  const btnTogMath = document.getElementById('btn-toggle-math');
+  const btnResetPos = document.getElementById('btn-reset-hud-pos');
 
   sumPanel.classList.toggle('show', Boolean(m.summaryMode));
+  hudToggles.style.display = m.summaryMode ? 'none' : '';
   cardPhy.style.display = m.summaryMode ? 'none' : '';
   cardMat.style.display = m.summaryMode ? 'none' : '';
+  cardPhy.classList.toggle('compact-cart', Boolean(m.cartMode));
+  cardPhy.classList.toggle('user-hidden', !state.showPhyCard);
+  cardMat.classList.toggle('user-hidden', !state.showMathCard);
+  btnTogPhy.classList.toggle('active', Boolean(state.showPhyCard));
+  btnTogPhy.setAttribute('aria-pressed', String(Boolean(state.showPhyCard)));
+  btnTogMath.classList.toggle('active', Boolean(state.showMathCard));
+  btnTogMath.setAttribute('aria-pressed', String(Boolean(state.showMathCard)));
+  btnResetPos.style.display = !m.summaryMode && (state.hudPos.physics || state.hudPos.maths) ? '' : 'none';
 
   const tier = sceneDebug?.axisTier || 'mid';
   const scalePill = document.getElementById('scale-bar-pill');
@@ -720,6 +797,9 @@ function updateHUD(m, sceneDebug) {
   wImpact.classList.toggle('show', m.atWallImpact);
   wImpact.textContent = m.atWallImpact ? txt.wallImpactNote : '';
 
+  applyHudCardPosition('maths');
+  applyHudCardPosition('physics');
+
   const mcBadge = document.getElementById('moon-compare-badge');
   if (!m.cartMode && state.compareMoon) {
     const ratio = m.range > 0.1 ? fmtSig(m.moonRange / m.range) : '6.06';
@@ -737,18 +817,55 @@ function updateHUD(m, sceneDebug) {
   document.getElementById('num-time').textContent = `t = ${Math.min(state.t, m.tAnimMax).toFixed(2)} s`;
 }
 
-// 2D Pin De-Collision & Strict Bounds Clamping
+// 2D Pin De-Collision & Card-Rect Avoidance
 function layoutPinsDeCollided(pinsProjected) {
   const stageRect = stageWrap.getBoundingClientRect();
-  const visibleHudBottoms = [document.getElementById('card-physics'), document.getElementById('card-maths')]
-    .filter((el) => el && getComputedStyle(el).display !== 'none')
-    .map((el) => el.getBoundingClientRect().bottom);
+  const isCompactStage = stageRect.width <= 640 || stageRect.height < 250;
   const tabsEl = document.getElementById('mob-hud-tabs');
-  const fallbackTop = tabsEl && getComputedStyle(tabsEl).display !== 'none'
-    ? tabsEl.getBoundingClientRect().bottom + 8
-    : stageRect.top + 14;
-  const hudBottom = visibleHudBottoms.length ? Math.max(...visibleHudBottoms) + 12 : fallbackTop;
-  const baseMinY = Math.max(20, hudBottom - stageRect.top);
+  const tabsVisible = tabsEl && getComputedStyle(tabsEl).display !== 'none';
+  const baseMinY = isCompactStage && tabsVisible
+    ? Math.max(20, tabsEl.getBoundingClientRect().bottom - stageRect.top + 8)
+    : 14;
+
+  const hudRects = [
+    document.getElementById('hud-card-toggles'),
+    document.getElementById('card-maths'),
+    document.getElementById('card-physics'),
+  ]
+    .filter((el) => el && getComputedStyle(el).display !== 'none')
+    .map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        left: r.left - stageRect.left - 8,
+        right: r.right - stageRect.left + 8,
+        top: r.top - stageRect.top - 8,
+        bottom: r.bottom - stageRect.top + 8,
+      };
+    });
+
+  const pushOutOfHudRects = (it) => {
+    for (let k = 0; k < hudRects.length; k++) {
+      const hr = hudRects[k];
+      if (it.x + it.hw > hr.left && it.x - it.hw < hr.right && it.y + it.hh > hr.top && it.y - it.hh < hr.bottom) {
+        const candidates = [
+          { x: hr.left - it.hw, y: it.y },
+          { x: it.x, y: hr.bottom + it.hh },
+          { x: it.x, y: hr.top - it.hh },
+          { x: hr.right + it.hw, y: it.y },
+        ].filter((c) => c.x >= it.minX && c.x <= it.maxX && c.y >= it.minY && c.y <= it.maxY);
+        if (candidates.length) {
+          candidates.sort(
+            (a, b) =>
+              Math.hypot(a.x - it.x, a.y - it.y) - Math.hypot(b.x - it.x, b.y - it.y)
+          );
+          it.x = candidates[0].x;
+          it.y = candidates[0].y;
+        }
+      }
+    }
+    it.x = Math.max(it.minX, Math.min(it.maxX, it.x));
+    it.y = Math.max(it.minY, Math.min(it.maxY, it.y));
+  };
 
   const visibleItems = [];
   pinsProjected.forEach((pp) => {
@@ -767,7 +884,7 @@ function layoutPinsDeCollided(pinsProjected) {
     const maxX = Math.max(minX, stageRect.width - hw);
     const maxY = Math.max(hh + 12, stageRect.height - hh);
     const minY = Math.min(maxY, baseMinY + hh);
-    visibleItems.push({
+    const item = {
       id: pp.id,
       el,
       hw,
@@ -778,7 +895,9 @@ function layoutPinsDeCollided(pinsProjected) {
       maxY,
       x: Math.max(minX, Math.min(maxX, pp.x)),
       y: Math.max(minY, Math.min(maxY, pp.y)),
-    });
+    };
+    pushOutOfHudRects(item);
+    visibleItems.push(item);
   });
 
   for (let pass = 0; pass < 16; pass++) {
@@ -800,23 +919,23 @@ function layoutPinsDeCollided(pinsProjected) {
             a.x -= sx * (ox * 0.52);
             b.x += sx * (ox * 0.52);
           }
-          a.x = Math.max(a.minX, Math.min(a.maxX, a.x));
-          b.x = Math.max(b.minX, Math.min(b.maxX, b.x));
-          a.y = Math.max(a.minY, Math.min(a.maxY, a.y));
-          b.y = Math.max(b.minY, Math.min(b.maxY, b.y));
+          pushOutOfHudRects(a);
+          pushOutOfHudRects(b);
         }
       }
     }
   }
 
-  const isCompactStage = stageRect.width <= 640 || stageRect.height < 250;
   const maxVisiblePins = isCompactStage ? 2 : visibleItems.length;
   const placed = [];
   visibleItems.forEach((it) => {
+    const overlapsCard = hudRects.some(
+      (hr) => it.x + it.hw - 4 > hr.left && it.x - it.hw + 4 < hr.right && it.y + it.hh - 4 > hr.top && it.y - it.hh + 4 < hr.bottom
+    );
     const overlapsExisting = placed.some(
       (p) => Math.abs(p.x - it.x) < p.hw + it.hw - 3 && Math.abs(p.y - it.y) < p.hh + it.hh - 3
     );
-    if ((overlapsExisting && it.maxY - it.minY < 75) || placed.length >= maxVisiblePins) {
+    if (overlapsCard || (overlapsExisting && it.maxY - it.minY < 75) || placed.length >= maxVisiblePins) {
       it.el.style.display = 'none';
       return;
     }
@@ -868,6 +987,93 @@ document.getElementById('btn-lang').onclick = () => {
 };
 
 document.getElementById('pin-d-close').onclick = () => openPin(null);
+
+// HUD Card Show / Hide & Free Drag-and-Drop
+function initDraggableHudCard(cardEl, key) {
+  const titleEl = cardEl?.querySelector('.hud-title');
+  if (!cardEl || !titleEl) return;
+  let drag = null;
+
+  titleEl.addEventListener('pointerdown', (e) => {
+    if (isCompactViewport() || e.button !== 0 || e.target.closest('button')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const stRect = stageWrap.getBoundingClientRect();
+    const cRect = cardEl.getBoundingClientRect();
+    const startX = cRect.left - stRect.left;
+    const startY = cRect.top - stRect.top;
+    drag = { id: e.pointerId, px: e.clientX, py: e.clientY, startX, startY };
+    cardEl.classList.add('is-dragging');
+    cardEl.style.zIndex = String(++topHudZ);
+    state.hudPos[key] = { x: startX, y: startY };
+    applyHudCardPosition(key);
+    try { titleEl.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  titleEl.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.stopPropagation();
+    state.hudPos[key] = {
+      x: drag.startX + (e.clientX - drag.px),
+      y: drag.startY + (e.clientY - drag.py),
+    };
+    applyHudCardPosition(key);
+    markDirty();
+    if (!state.playing) stepFrame(false);
+  });
+
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.stopPropagation();
+    cardEl.classList.remove('is-dragging');
+    try { titleEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    drag = null;
+    markDirty();
+    stepFrame(false);
+  };
+  titleEl.addEventListener('pointerup', endDrag);
+  titleEl.addEventListener('pointercancel', endDrag);
+
+  titleEl.addEventListener('dblclick', (e) => {
+    if (isCompactViewport() || e.target.closest('button')) return;
+    state.hudPos[key] = null;
+    applyHudCardPosition(key);
+    markDirty();
+    stepFrame(false);
+  });
+}
+
+initDraggableHudCard(document.getElementById('card-physics'), 'physics');
+initDraggableHudCard(document.getElementById('card-maths'), 'maths');
+
+document.getElementById('btn-hide-physics').onclick = () => {
+  state.showPhyCard = false;
+  markDirty();
+  stepFrame(false);
+};
+document.getElementById('btn-hide-maths').onclick = () => {
+  state.showMathCard = false;
+  markDirty();
+  stepFrame(false);
+};
+document.getElementById('btn-toggle-phy').onclick = () => {
+  state.showPhyCard = !state.showPhyCard;
+  markDirty();
+  stepFrame(false);
+};
+document.getElementById('btn-toggle-math').onclick = () => {
+  state.showMathCard = !state.showMathCard;
+  markDirty();
+  stepFrame(false);
+};
+document.getElementById('btn-reset-hud-pos').onclick = () => {
+  state.hudPos.physics = null;
+  state.hudPos.maths = null;
+  applyHudCardPosition('maths');
+  applyHudCardPosition('physics');
+  markDirty();
+  stepFrame(false);
+};
 
 // Cannon Cart Accel & Frame Buttons
 const setCartAccel = (acc) => {
@@ -1076,6 +1282,13 @@ window.__labApi = {
         return { id, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       }),
   renderNow: () => stepFrame(true),
+  resetHudPositions: () => {
+    state.hudPos.physics = null;
+    state.hudPos.maths = null;
+    applyHudCardPosition('maths');
+    applyHudCardPosition('physics');
+    stepFrame(true);
+  },
 };
 
 // Non-Blocking Boot & Idle-Friendly Loop
