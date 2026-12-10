@@ -17,17 +17,17 @@ const pinsLayer = document.getElementById('pins-layer');
 const state = {
   lang: 'zh',
   lens: 'fusion',
-  preset: 'range45',
+  preset: 'horiz',
   view: '3d',
-  u: 28,
-  theta: 45,
-  h0: 0,
+  u: 18,
+  theta: 0,
+  h0: 14,
   wall: false,
   wallX: 24,
   wallH: 9.5,
-  compareAngles: true,
+  compareAngles: false,
   compareMoon: false,
-  dropSphere: false,
+  dropSphere: true,
   showLine: false,
   lineM: 0.28,
   lineD: 4.0,
@@ -229,7 +229,8 @@ function buildStaticControls() {
     b.onclick = () => {
       state.view = vk;
       state.cartFrame = 'ground';
-      scene3d.setCameraView(state.cartMode && vk === '3d' ? 'cartHero' : vk);
+      const targetView = vk === '3d' ? (state.cartMode ? 'cartHero' : state.preset === 'horiz' ? 'horizHero' : '3d') : vk;
+      scene3d.setCameraView(targetView);
       buildStaticControls();
       stepFrame(true);
     };
@@ -316,7 +317,7 @@ function applyPreset(key, overrideTime = null) {
     state.speedMult = 0.5;
   }
   state.view = '3d';
-  scene3d.setCameraView(state.cartMode ? 'cartHero' : '3d');
+  scene3d.setCameraView(state.cartMode ? 'cartHero' : key === 'horiz' ? 'horizHero' : '3d');
 
   const m = computeMetrics({ ...state, t: 0 });
   if (overrideTime !== null) {
@@ -1079,7 +1080,7 @@ window.__labApi = {
 
 // Non-Blocking Boot & Idle-Friendly Loop
 const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-applyPreset('range45', 0.48);
+applyPreset('horiz', 0.61);
 state.playing = !new URLSearchParams(window.location.search).has('paused') && !prefersReduced;
 buildStaticControls();
 
