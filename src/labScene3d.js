@@ -581,6 +581,64 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   landingRing.rotation.x = Math.PI * 0.5;
   scene.add(landingRing);
 
+  // Shared 1:1 Realistic Proportional Trolley + Launcher P Factory (mouth flush at y = 0)
+  function createTrolleyAssembly() {
+    const group = new THREE.Group();
+    const chassis = new THREE.Mesh(
+      new THREE.BoxGeometry(0.66, 0.20, 0.34),
+      new THREE.MeshStandardMaterial({ color: '#2b4f82', emissive: '#0c2344', emissiveIntensity: 0.65, roughness: 0.35, metalness: 0.45 })
+    );
+    chassis.position.set(0, -0.30, 0);
+    group.add(chassis);
+    const chassisEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.666, 0.206, 0.346)),
+      new THREE.LineBasicMaterial({ color: '#38bdf8' })
+    );
+    chassisEdges.position.copy(chassis.position);
+    group.add(chassisEdges);
+
+    const launcherBarrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.056, 0.068, 0.20, 16),
+      new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.3, metalness: 0.7 })
+    );
+    launcherBarrel.position.set(0, -0.10, 0);
+    group.add(launcherBarrel);
+    const ringMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(0.086, 0.011, 10, 24),
+      new THREE.MeshBasicMaterial({ color: '#34d399' })
+    );
+    ringMesh.rotation.x = Math.PI * 0.5;
+    ringMesh.position.set(0, 0, 0);
+    group.add(ringMesh);
+    const lbl = makeSpriteLabel('裝置 P', '#fde68a', 0.56, 24, true);
+    lbl.position.set(0, -0.15, 0.24);
+    group.add(lbl);
+
+    const wheels = [];
+    const wheelGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.052, 20);
+    const spokeGeo = new THREE.BoxGeometry(0.145, 0.018, 0.056);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.5 });
+    const spokeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+    [
+      [-0.22, -0.415, 0.185],
+      [0.22, -0.415, 0.185],
+      [-0.22, -0.415, -0.185],
+      [0.22, -0.415, -0.185],
+    ].forEach(([wx, wy, wz]) => {
+      const wg = new THREE.Group();
+      const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
+      wMesh.rotation.x = Math.PI * 0.5;
+      wg.add(wMesh);
+      const spMesh = new THREE.Mesh(spokeGeo, spokeMat);
+      wg.add(spMesh);
+      wg.position.set(wx, wy, wz);
+      group.add(wg);
+      wheels.push(wg);
+    });
+
+    return { group, wheels, pRing: ringMesh };
+  }
+
   // --- 2025 DSE Q.2 Cannon Cart 1:1 Metre 3D Scene Group (y = 0 = Level of Projection) ---
   const cartGroup = new THREE.Group();
   cartGroup.visible = false;
@@ -604,72 +662,23 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   cartGroup.add(cartLaneGroup);
 
   const trackMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(6.8, 0.04, 0.36),
+    new THREE.BoxGeometry(6.8, 0.04, 0.44),
     new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.55 })
   );
-  trackMesh.position.set(2.8, -0.44, 0);
+  trackMesh.position.set(2.8, -0.52, 0);
   cartLaneGroup.add(trackMesh);
-  addSeg(cartLaneGroup, new THREE.Vector3(-0.6, -0.415, 0.15), new THREE.Vector3(6.2, -0.415, 0.15), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
-  addSeg(cartLaneGroup, new THREE.Vector3(-0.6, -0.415, -0.15), new THREE.Vector3(6.2, -0.415, -0.15), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  addSeg(cartLaneGroup, new THREE.Vector3(-0.6, -0.495, 0.19), new THREE.Vector3(6.2, -0.495, 0.19), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  addSeg(cartLaneGroup, new THREE.Vector3(-0.6, -0.495, -0.19), new THREE.Vector3(6.2, -0.495, -0.19), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
   for (let xm = 0; xm <= 5.5; xm += 0.5) {
-    addSeg(cartLaneGroup, new THREE.Vector3(xm, -0.41, -0.17), new THREE.Vector3(xm, -0.41, 0.17), 0.004, axisTickMat);
+    addSeg(cartLaneGroup, new THREE.Vector3(xm, -0.49, -0.20), new THREE.Vector3(xm, -0.49, 0.20), 0.004, axisTickMat);
   }
 
-  // 3D Trolley + Launcher P (1:1 real-metre proportions, barrel mouth flush at y = 0)
-  const trolleyObj = new THREE.Group();
+  // 3D Trolley + Launcher P (shared 1:1 proportional assembly)
+  const cartTrolley = createTrolleyAssembly();
+  const trolleyObj = cartTrolley.group;
+  const pRing = cartTrolley.pRing;
+  const cartWheels = cartTrolley.wheels;
   cartLaneGroup.add(trolleyObj);
-
-  const chassis = new THREE.Mesh(
-    new THREE.BoxGeometry(0.48, 0.16, 0.26),
-    new THREE.MeshStandardMaterial({ color: '#2b4f82', emissive: '#0c2344', emissiveIntensity: 0.65, roughness: 0.35, metalness: 0.45 })
-  );
-  chassis.position.set(0, -0.26, 0);
-  trolleyObj.add(chassis);
-  const chassisEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.484, 0.164, 0.264)),
-    new THREE.LineBasicMaterial({ color: '#38bdf8' })
-  );
-  chassisEdges.position.copy(chassis.position);
-  trolleyObj.add(chassisEdges);
-
-  const launcherBarrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.046, 0.056, 0.18, 16),
-    new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.3, metalness: 0.7 })
-  );
-  launcherBarrel.position.set(0, -0.09, 0);
-  trolleyObj.add(launcherBarrel);
-  const pRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.072, 0.009, 10, 24),
-    new THREE.MeshBasicMaterial({ color: '#34d399' })
-  );
-  pRing.rotation.x = Math.PI * 0.5;
-  pRing.position.set(0, 0, 0);
-  trolleyObj.add(pRing);
-  const pLbl = makeSpriteLabel('裝置 P', '#fde68a', 0.48, 24);
-  pLbl.position.set(0, -0.12, 0.19);
-  trolleyObj.add(pLbl);
-
-  const cartWheels = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.042, 20);
-  const spokeGeo = new THREE.BoxGeometry(0.115, 0.014, 0.046);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.5 });
-  const spokeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
-  [
-    [-0.165, -0.352, 0.145],
-    [0.165, -0.352, 0.145],
-    [-0.165, -0.352, -0.145],
-    [0.165, -0.352, -0.145],
-  ].forEach(([wx, wy, wz]) => {
-    const wg = new THREE.Group();
-    const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
-    wMesh.rotation.x = Math.PI * 0.5;
-    wg.add(wMesh);
-    const spMesh = new THREE.Mesh(spokeGeo, spokeMat);
-    wg.add(spMesh);
-    wg.position.set(wx, wy, wz);
-    trolleyObj.add(wg);
-    cartWheels.push(wg);
-  });
 
   // Dynamic Cart Curve & Plumb Line & Sync Displacement Bars
   let cartTrajGhost = null;
@@ -707,13 +716,13 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   cartGroup.add(obliqueGroup);
 
   const obPedestal = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.40, 0.24),
+    new THREE.BoxGeometry(0.38, 0.48, 0.28),
     new THREE.MeshStandardMaterial({ color: '#1a426e', emissive: '#0b223d', emissiveIntensity: 0.6, roughness: 0.38, metalness: 0.45 })
   );
-  obPedestal.position.set(0, -0.22, 0);
+  obPedestal.position.set(0, -0.26, 0);
   obliqueGroup.add(obPedestal);
   const obPedEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.324, 0.404, 0.244)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.384, 0.484, 0.284)),
     new THREE.LineBasicMaterial({ color: '#38bdf8' })
   );
   obPedEdges.position.copy(obPedestal.position);
@@ -771,7 +780,15 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   const sumMidMats = [];
   const sumFarMats = [];
 
+  let sumTrolley = null;
   let sumCartBead = null;
+  let sumCartHalo = null;
+  let sumObBead = null;
+  let sumObHalo = null;
+  let sumSyncBeam = null;
+  let sumPlumbGeo = null;
+  let sumPlumbLine = null;
+  const sumStrobeItems = [];
   let sumHorizBall = null;
   let sumHorizDrop = null;
   let sumWallBall = null;
@@ -790,33 +807,102 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     if (summaryBuilt) return;
     summaryBuilt = true;
 
-    // 1. Near (0 - 2.04 m): 2025 DSE Cannon Cart
+    // 1. Near (0 - 2.04 m): Full Identical 1:1 Moving Cannon Cart + Side-by-Side Oblique Launcher
     const tCart = (2 * 5.0) / EARTH_G;
-    const cCurve = new ExactProjectileCurve(2.0, 5.0, 0, EARTH_G, tCart, 0.25, 1, 0);
-    sumNearGrp.add(new THREE.Mesh(new THREE.TubeGeometry(cCurve, 64, 0.018, 8, false), new THREE.MeshBasicMaterial({ color: '#ffd978' })));
-    const miniTrolley = new THREE.Mesh(
-      new THREE.BoxGeometry(0.48, 0.16, 0.26),
-      new THREE.MeshStandardMaterial({ color: '#2b4f82', emissive: '#102a4e', emissiveIntensity: 0.75, roughness: 0.35, metalness: 0.45 })
+    const sumCartLane = new THREE.Group();
+    sumCartLane.position.z = Z_CART_SPLIT;
+    sumNearGrp.add(sumCartLane);
+
+    const sumTrack = new THREE.Mesh(
+      new THREE.BoxGeometry(3.8, 0.04, 0.44),
+      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45, metalness: 0.55 })
     );
-    miniTrolley.position.set(1.02, -0.26, 0.25);
-    sumNearGrp.add(miniTrolley);
-    const miniTrolleyEdge = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.484, 0.164, 0.264)),
-      new THREE.LineBasicMaterial({ color: '#38bdf8' })
+    sumTrack.position.set(1.3, -0.52, 0);
+    sumCartLane.add(sumTrack);
+    addSeg(sumCartLane, new THREE.Vector3(-0.5, -0.495, 0.19), new THREE.Vector3(3.2, -0.495, 0.19), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+    addSeg(sumCartLane, new THREE.Vector3(-0.5, -0.495, -0.19), new THREE.Vector3(3.2, -0.495, -0.19), 0.007, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+
+    sumTrolley = createTrolleyAssembly();
+    sumCartLane.add(sumTrolley.group);
+
+    const cCurve = new ExactProjectileCurve(2.0, 5.0, 0, EARTH_G, tCart, 0, 1, 0);
+    sumCartLane.add(new THREE.Mesh(new THREE.TubeGeometry(cCurve, 64, 0.017, 8, false), new THREE.MeshBasicMaterial({ color: '#ffd978' })));
+
+    sumCartBead = new THREE.Mesh(new THREE.SphereGeometry(0.062, 18, 18), new THREE.MeshBasicMaterial({ color: '#fff4cf' }));
+    sumCartLane.add(sumCartBead);
+    sumCartHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: goldBokeh, color: '#fbbf24', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    miniTrolleyEdge.position.copy(miniTrolley.position);
-    sumNearGrp.add(miniTrolleyEdge);
+    sumCartHalo.scale.set(0.36, 0.36, 1);
+    sumCartLane.add(sumCartHalo);
+
+    sumPlumbGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.015), new THREE.Vector3(0, 0.5, 0.015)]);
+    sumPlumbLine = new THREE.Line(sumPlumbGeo, new THREE.LineDashedMaterial({ color: '#34d399', dashSize: 0.05, gapSize: 0.03 }));
+    sumCartLane.add(sumPlumbLine);
+
+    const sumLandRing = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.011, 10, 24), new THREE.MeshBasicMaterial({ color: '#34d399' }));
+    sumLandRing.rotation.x = Math.PI * 0.5;
+    sumLandRing.position.set(2.0 * tCart, 0.005, 0);
+    sumCartLane.add(sumLandRing);
+
+    // Side-by-side Stationary Oblique Launcher (z = Z_OBLIQUE = -0.42)
+    const sumObGrp = new THREE.Group();
+    sumObGrp.position.z = Z_OBLIQUE;
+    sumNearGrp.add(sumObGrp);
+    const sumObPed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.48, 0.28),
+      new THREE.MeshStandardMaterial({ color: '#1a426e', emissive: '#0b223d', emissiveIntensity: 0.6, roughness: 0.38, metalness: 0.45 })
+    );
+    sumObPed.position.set(0, -0.26, 0);
+    sumObGrp.add(sumObPed);
+    const sumObPedEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.384, 0.484, 0.284)), new THREE.LineBasicMaterial({ color: '#38bdf8' }));
+    sumObPedEdge.position.copy(sumObPed.position);
+    sumObGrp.add(sumObPedEdge);
+    const sumObPivot = new THREE.Group();
+    sumObPivot.rotation.z = Math.atan2(5.0, 2.0) - Math.PI * 0.5;
+    const sumObBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.056, 0.26, 16), new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.7 }));
+    sumObBarrel.position.set(0, 0.06, 0);
+    sumObPivot.add(sumObBarrel);
+    sumObGrp.add(sumObPivot);
+    const sumObCurve = new ExactProjectileCurve(2.0, 5.0, 0, EARTH_G, tCart, 0, 1, 0);
+    sumObGrp.add(new THREE.Mesh(new THREE.TubeGeometry(sumObCurve, 64, 0.015, 8, false), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.82 })));
+    sumObBead = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 16), new THREE.MeshBasicMaterial({ color: '#bae6fd' }));
+    sumObGrp.add(sumObBead);
+    sumObHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: cyanBokeh, color: '#38bdf8', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    sumObHalo.scale.set(0.36, 0.36, 1);
+    sumObGrp.add(sumObHalo);
+
+    sumSyncBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.008, Z_CART_SPLIT - Z_OBLIQUE, 8),
+      new THREE.MeshBasicMaterial({ color: '#6ee7b7', transparent: true, opacity: 0.85 })
+    );
+    sumSyncBeam.rotation.x = Math.PI * 0.5;
+    sumNearGrp.add(sumSyncBeam);
+
     for (let ts = 0.25; ts <= 1.01; ts += 0.25) {
       const gx = 2.0 * ts;
       const gy = Math.max(0, 5.0 * ts - 0.5 * EARTH_G * ts * ts);
-      const sd = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.62 }));
-      sd.position.set(gx, gy, 0.25);
-      sumNearGrp.add(sd);
+      const grpT = new THREE.Group();
+      const sd = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.55 }));
+      sd.position.set(gx, gy, Z_CART_SPLIT);
+      grpT.add(sd);
+      if (gy > 0.02) {
+        addSeg(grpT, new THREE.Vector3(gx, 0, Z_CART_SPLIT), new THREE.Vector3(gx, gy, Z_CART_SPLIT), 0.005, new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.36 }));
+      }
+      const tLbl = makeSpriteLabel(`${ts.toFixed(2)}s`, '#fde68a', 0.44, 22, true);
+      tLbl.position.set(gx, gy + 0.17, Z_CART_SPLIT);
+      grpT.add(tLbl);
+      const obSd = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.48 }));
+      obSd.position.set(gx, gy, Z_OBLIQUE);
+      grpT.add(obSd);
+      sumNearGrp.add(grpT);
+      sumStrobeItems.push({ ts, group: grpT });
     }
-    sumCartBead = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), new THREE.MeshBasicMaterial({ color: '#fff4cf' }));
-    sumNearGrp.add(sumCartBead);
+
     const lblCart = makeSpriteLabel('🚗 炮彈飛車 R=2.04m', '#fde68a', 1.25, 22, true);
-    lblCart.position.set(1.15, 1.52, 0.3);
+    lblCart.position.set(1.15, 1.56, Z_CART_SPLIT);
     sumNearGrp.add(lblCart);
 
     // 2. Mid-Upper (0 - 30.4 m): Cliff Horizontal (u=18, theta=0, h0=14)
@@ -850,17 +936,20 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     lblHoriz.position.set(14.5, 13.8, 0.3);
     sumMidGrp.add(lblHoriz);
 
-    // 3. Mid-Lower (0 - 56.3 m): Wall Clearance (u=23.5, theta=45, wallX=24, wallH=9.5)
+    // 3. Mid-Lower (0 - 56.3 m): Wall Clearance (wall at x = 35 m so Cliff R=30.4m lands in front with zero penetration)
     const vW = 23.5 * Math.SQRT1_2;
     const tWall = (2 * vW) / EARTH_G;
     const wCurve = new ExactProjectileCurve(vW, vW, 0, EARTH_G, tWall, 0, 1, 0);
     sumMidGrp.add(new THREE.Mesh(new THREE.TubeGeometry(wCurve, 96, 0.17, 8, false), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#ffd978' }), 1.0)));
     const sumWall = new THREE.Mesh(new THREE.BoxGeometry(0.85, 9.5, 4.8), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#34d399', opacity: 0.28 }), 0.28));
-    sumWall.position.set(24, 4.75, 0);
+    sumWall.position.set(35, 4.75, 0);
     sumMidGrp.add(sumWall);
     const sumWallEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.85, 9.5, 4.8)), trackFadeMat(sumMidMats, new THREE.LineBasicMaterial({ color: '#34d399' }), 1.0));
     sumWallEdge.position.copy(sumWall.position);
     sumMidGrp.add(sumWallEdge);
+    const wallPassRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.10, 10, 32), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#34d399' }), 1.0));
+    wallPassRing.position.set(35, 13.24, 0.05);
+    sumMidGrp.add(wallPassRing);
     sumWallBall = new THREE.Mesh(new THREE.SphereGeometry(0.65, 20, 20), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fff4cf' }), 1.0));
     sumMidGrp.add(sumWallBall);
     const wRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 10, 28), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fbbf24' }), 1.0));
@@ -870,7 +959,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     const lblWall = makeSpriteLabel('🧱 跨越高牆 R=56.3m', '#fde68a', 13.5, 24, true);
     lblWall.material.userData.baseOpacity = 1.0;
     sumMidMats.push(lblWall.material);
-    lblWall.position.set(28.5, 17.5, 0.3);
+    lblWall.position.set(29.5, 17.5, 0.3);
     sumMidGrp.add(lblWall);
 
     // 4. Far (0 - 200 m): Moon Gravity (u=18, theta=45, g=1.62)
@@ -892,7 +981,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     const lblMoon = makeSpriteLabel('🌙 月球 R=200m (6.06×)', '#7dd3fc', 26.0, 26, true);
     lblMoon.material.userData.baseOpacity = 1.0;
     sumFarMats.push(lblMoon.material);
-    lblMoon.position.set(100, 55.5, -0.3);
+    lblMoon.position.set(126, 56.0, 0.2);
     sumFarGrp.add(lblMoon);
   }
 
@@ -1231,34 +1320,35 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     return t * t * (3 - 2 * t);
   };
 
-  function evalSummaryPose(phase, focus) {
-    let p = 0;
-    if (focus === 'near') p = 0.0;
-    else if (focus === 'mid') p = 0.5;
-    else if (focus === 'far') p = 1.0;
-    else {
-      if (phase <= 0.14) p = 0.0;
-      else if (phase <= 0.44) p = 0.5 * SMOOTH((phase - 0.14) / 0.30);
-      else if (phase <= 0.58) p = 0.5;
-      else if (phase <= 0.88) p = 0.5 + 0.5 * SMOOTH((phase - 0.58) / 0.30);
-      else p = 1.0;
-    }
-
-    const kNear = { tx: 1.15, ty: 0.58, dist: 4.8, yaw: -0.34, pitch: 0.20 };
-    const kMid = { tx: 27.5, ty: 14.5, dist: 64.0, yaw: -0.28, pitch: 0.18 };
-    const kFar = { tx: 100.0, ty: 44.0, dist: 244.0, yaw: -0.24, pitch: 0.16 };
-
-    const a = p <= 0.5 ? kNear : kMid;
-    const b = p <= 0.5 ? kMid : kFar;
-    const u = p <= 0.5 ? p * 2.0 : (p - 0.5) * 2.0;
-
+  function lerpPose(a, b, u) {
+    const t = clamp01(u);
     return {
-      tx: THREE.MathUtils.lerp(a.tx, b.tx, u),
-      ty: THREE.MathUtils.lerp(a.ty, b.ty, u),
-      dist: a.dist * Math.pow(b.dist / a.dist, u),
-      yaw: THREE.MathUtils.lerp(a.yaw, b.yaw, u),
-      pitch: THREE.MathUtils.lerp(a.pitch, b.pitch, u),
+      tx: THREE.MathUtils.lerp(a.tx, b.tx, t),
+      ty: THREE.MathUtils.lerp(a.ty, b.ty, t),
+      dist: a.dist * Math.pow(b.dist / a.dist, t),
+      yaw: THREE.MathUtils.lerp(a.yaw, b.yaw, t),
+      pitch: THREE.MathUtils.lerp(a.pitch, b.pitch, t),
     };
+  }
+
+  function evalSummaryPose(phase, focus) {
+    const kNear = { tx: 1.05, ty: 0.48, dist: 5.2, yaw: -0.34, pitch: 0.20 };
+    const kMidOblique = { tx: 22.0, ty: 10.5, dist: 56.0, yaw: -0.78, pitch: 0.24 };
+    const kMid = { tx: 28.0, ty: 14.0, dist: 64.0, yaw: -0.28, pitch: 0.18 };
+    const kFar = { tx: 72.0, ty: 34.0, dist: 215.0, yaw: -0.78, pitch: 0.22 };
+
+    if (focus === 'near') return kNear;
+    if (focus === 'midOblique') return kMidOblique;
+    if (focus === 'mid') return kMid;
+    if (focus === 'far') return kFar;
+
+    if (phase <= 0.14) return kNear;
+    if (phase <= 0.34) return lerpPose(kNear, kMidOblique, SMOOTH((phase - 0.14) / 0.20));
+    if (phase <= 0.41) return kMidOblique;
+    if (phase <= 0.50) return lerpPose(kMidOblique, kMid, SMOOTH((phase - 0.41) / 0.09));
+    if (phase <= 0.58) return kMid;
+    if (phase <= 0.82) return lerpPose(kMid, kFar, SMOOTH((phase - 0.58) / 0.24));
+    return kFar;
   }
 
   function render(state, pinsList, instantCam = false) {
@@ -1292,8 +1382,28 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
     if (inSummary) {
       const sumT = Math.max(0, state.t);
-      const tC = Math.min(sumT % 1.8, (2 * 5.0) / EARTH_G);
-      if (sumCartBead) sumCartBead.position.set(2.0 * tC, Math.max(0, 5.0 * tC - 0.5 * EARTH_G * tC * tC), 0.25);
+      const tC = Math.min(sumT % 1.6, (2 * 5.0) / EARTH_G);
+      const cbx = 2.0 * tC;
+      const cby = Math.max(0, 5.0 * tC - 0.5 * EARTH_G * tC * tC);
+      if (sumTrolley) {
+        sumTrolley.group.position.set(cbx, 0, 0);
+        sumTrolley.wheels.forEach((w) => {
+          w.rotation.z = -cbx / 0.085;
+        });
+      }
+      if (sumCartBead) sumCartBead.position.set(cbx, cby, 0);
+      if (sumCartHalo) sumCartHalo.position.set(cbx, cby, 0);
+      if (sumObBead) sumObBead.position.set(cbx, cby, 0);
+      if (sumObHalo) sumObHalo.position.set(cbx, cby, 0);
+      if (sumSyncBeam) sumSyncBeam.position.set(cbx, cby, (Z_CART_SPLIT + Z_OBLIQUE) * 0.5);
+      if (sumPlumbGeo && sumPlumbLine) {
+        sumPlumbGeo.setFromPoints([new THREE.Vector3(cbx, 0, 0.015), new THREE.Vector3(cbx, Math.max(0.02, cby), 0.015)]);
+        sumPlumbLine.computeLineDistances();
+      }
+      sumStrobeItems.forEach((it) => {
+        it.group.visible = tC >= it.ts - 1e-3;
+      });
+
       const tH = Math.min(sumT % 2.4, Math.sqrt((2 * 14) / EARTH_G));
       if (sumHorizBall) sumHorizBall.position.set(18 * tH, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), 0);
       if (sumHorizDrop) sumHorizDrop.position.set(0, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), -0.1);
@@ -1305,8 +1415,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       if (sumMoonBall) sumMoonBall.position.set(vM * tM, Math.max(0, vM * tM - 0.5 * MOON_G * tM * tM), -0.4);
       if (sumMoonHalo && sumMoonBall) sumMoonHalo.position.copy(sumMoonBall.position);
 
-      earthObj.group.position.set(44, 28, -28);
-      moonObj.group.position.set(142, 42, -36);
+      earthObj.group.position.set(26, 36, -12);
+      moonObj.group.position.set(110, 48, -18);
       earthObj.surface.rotation.y = 0.5 + state.t * 0.10;
       earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
       moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
@@ -1336,7 +1446,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
       trolleyObj.position.set(cx, 0, 0);
       cartWheels.forEach((w) => {
-        w.rotation.z = -cx / 0.068;
+        w.rotation.z = -cx / 0.085;
       });
       cartBeadMesh.position.set(bx, by, 0);
       cartBeadHalo.position.set(bx, by, 0);
@@ -1351,10 +1461,10 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       // Dual Live Horizontal Displacement Bars (Bead sx vs Cart P sx)
       disposeGroupChildren(syncBarsGroup);
       if (bx > 0.02) {
-        addSeg(syncBarsGroup, new THREE.Vector3(0, -0.50, 0.02), new THREE.Vector3(bx, -0.50, 0.02), 0.011, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+        addSeg(syncBarsGroup, new THREE.Vector3(0, -0.60, 0.02), new THREE.Vector3(bx, -0.60, 0.02), 0.011, new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
       }
       if (cx > 0.02) {
-        addSeg(syncBarsGroup, new THREE.Vector3(0, -0.58, 0.02), new THREE.Vector3(cx, -0.58, 0.02), 0.011, new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+        addSeg(syncBarsGroup, new THREE.Vector3(0, -0.68, 0.02), new THREE.Vector3(cx, -0.68, 0.02), 0.011, new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
       }
       if (!isAligned && Math.abs(bx - cx) > 0.02) {
         addSeg(syncBarsGroup, new THREE.Vector3(cx, -0.04, 0.02), new THREE.Vector3(bx, -0.04, 0.02), 0.012, new THREE.MeshBasicMaterial({ color: '#fb7185' }));
@@ -1423,10 +1533,10 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
           strobeGroup.add(tLbl);
 
           const cGhost = new THREE.LineSegments(
-            new THREE.EdgesGeometry(new THREE.BoxGeometry(0.46, 0.14, 0.24)),
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(0.64, 0.18, 0.32)),
             new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.34 })
           );
-          cGhost.position.set(evalCartXAt(ts), -0.26, activeCartZ);
+          cGhost.position.set(evalCartXAt(ts), -0.30, activeCartZ);
           strobeGroup.add(cGhost);
 
           if (state.cartCompareOblique) {
@@ -1728,9 +1838,12 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     return {
       axisTier: builtAxisTier,
       camDist: liveDist,
+      camYaw: camState.yaw,
       strobeCount: currentStrobeCount,
       obliqueVisible: cartGroup.visible && obliqueGroup.visible,
       summaryVisible: summaryGroup.visible,
+      summaryWallX: 35,
+      sumTrolleyX: sumTrolley ? sumTrolley.group.position.x : 0,
       axesVisible: axesGroup.visible,
     };
   }

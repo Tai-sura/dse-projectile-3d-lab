@@ -271,6 +271,7 @@ function buildStaticControls() {
 function applyPreset(key, overrideTime = null) {
   const p = PRESETS[key];
   if (!p) return;
+  const wasSummary = state.summaryMode;
   state.preset = key;
   state.u = p.u;
   state.theta = p.theta;
@@ -294,6 +295,11 @@ function applyPreset(key, overrideTime = null) {
   state.summaryMode = Boolean(p.summaryMode);
   state.summaryFocus = p.summaryFocus ?? 'auto';
   state.summaryPhase = 0;
+  if (state.summaryMode) {
+    state.speedMult = 0.25;
+  } else if (wasSummary) {
+    state.speedMult = 0.5;
+  }
   if (state.cartMode || state.summaryMode) {
     scene3d.setCameraView('3d');
     state.view = '3d';
@@ -306,6 +312,9 @@ function applyPreset(key, overrideTime = null) {
   } else if (p.pauseFraction === 'peak') {
     state.t = m.tPeak;
     state.playing = false;
+  } else if (state.summaryMode) {
+    state.t = 0;
+    state.playing = true;
   } else {
     state.t = m.tAnimMax * 0.14;
     state.playing = true;
@@ -481,6 +490,7 @@ function saveUserSimState() {
     view: state.view,
     t: state.t,
     playing: state.playing,
+    speedMult: state.speedMult,
     mobHudTab: state.mobHudTab,
   };
 }
@@ -1080,12 +1090,12 @@ function loop(now) {
     prevTs = now;
     if (state.playing) {
       const m = computeMetrics(state);
-      const baseSpd = state.summaryMode ? 1.5 : state.compareMoon ? 2.2 : 1.0;
+      const baseSpd = state.summaryMode ? 1.0 : state.compareMoon ? 2.2 : 1.0;
       const spd = baseSpd * state.speedMult;
       state.t += dt * spd;
       if (state.t >= m.tAnimMax + 0.65) state.t = 0;
       if (state.summaryMode && state.summaryFocus === 'auto') {
-        state.summaryPhase = (state.summaryPhase + dt * 0.085 * (state.speedMult / 0.5)) % 1.0;
+        state.summaryPhase = (state.summaryPhase + dt * 0.0625 * (state.speedMult / 0.25)) % 1.0;
       }
     }
     if (state.playing || needsRender || !lastCamSettled) {
