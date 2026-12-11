@@ -1331,6 +1331,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     if (v === '2d') { camState.yaw = 0; camState.pitch = 0.02; }
     else if (v === '3d' || v === 'horizHero') { camState.yaw = 0.03; camState.pitch = 0.17; }
     else if (v === 'cartHero') { camState.yaw = 0.42; camState.pitch = 0.26; }
+    else if (v === 'follow') { camState.yaw = 0.08; camState.pitch = 0.18; }
     else if (v === 'landing') { camState.yaw = -0.52; camState.pitch = 0.28; }
   }
 
@@ -1786,14 +1787,17 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       const asp = Math.max(0.45, camera.aspect);
 
       if (camState.view === 'follow') {
-        camState.target.set(m.cur.x + 2.5, Math.max(5.5, m.cur.y), 0);
-        camState.dist = 24;
+        if (state.compareMoon && state.moonCamTarget === 'moon') {
+          camState.target.set(m.moonCur.x + 3.5, Math.max(8.5, m.moonCur.y), -0.4);
+          camState.dist = 36;
+        } else {
+          camState.target.set(m.cur.x + 2.5, Math.max(5.5, m.cur.y), 0);
+          camState.dist = 24;
+        }
       } else if (camState.view === 'landing') {
-        if (state.compareMoon && !state.wall) {
-          const span = Math.max(40, m.moonRange - m.stopX);
-          camState.target.set((m.stopX + m.moonRange) * 0.5, 6.0, 0);
-          const fitW = (span * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
-          camState.dist = clamp(Math.max(fitW, 95), 95, 290);
+        if (state.compareMoon && !state.wall && state.moonCamTarget === 'moon') {
+          camState.target.set(m.moonRange, 4.0, -0.4);
+          camState.dist = 34;
         } else {
           camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
           camState.dist = 28;

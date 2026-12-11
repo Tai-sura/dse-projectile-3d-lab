@@ -42,6 +42,7 @@ const state = {
   summaryFocus: 'auto',
   summaryPhase: 0,
   summaryFarG: 1.62,
+  moonCamTarget: 'earth',
   t: 1.4,
   playing: true,
   speedMult: 0.5,
@@ -278,11 +279,35 @@ function buildStaticControls() {
   Object.entries(txt.views).forEach(([vk, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
+    b.dataset.view = vk;
     b.className = `cam-btn ${state.view === vk && (!state.cartMode || state.cartFrame !== 'trolley') ? 'active' : ''}`;
-    setIndexedBtn(b, camLetters[camSeq++] || '', label);
+    let btnLabel = label;
+    if (state.compareMoon && state.view === vk && (vk === 'landing' || vk === 'follow')) {
+      const targetTxt =
+        state.lang === 'zh'
+          ? state.moonCamTarget === 'moon'
+            ? '🌙月球'
+            : '🌍地球'
+          : state.moonCamTarget === 'moon'
+            ? '🌙Moon'
+            : '🌍Earth';
+      if (vk === 'landing') btnLabel = state.lang === 'zh' ? `落點特寫 · ${targetTxt}` : `Landing · ${targetTxt}`;
+      else btnLabel = state.lang === 'zh' ? `追蹤砲彈 · ${targetTxt}` : `Follow · ${targetTxt}`;
+    }
+    setIndexedBtn(b, camLetters[camSeq++] || '', btnLabel);
     b.setAttribute('aria-pressed', String(state.view === vk));
     b.onclick = () => {
-      state.view = vk;
+      if (state.compareMoon && (vk === 'landing' || vk === 'follow')) {
+        if (state.view === vk) {
+          state.moonCamTarget = state.moonCamTarget === 'earth' ? 'moon' : 'earth';
+        } else {
+          state.view = vk;
+          state.moonCamTarget = 'earth';
+        }
+      } else {
+        state.view = vk;
+        state.moonCamTarget = 'earth';
+      }
       state.cartFrame = 'ground';
       const targetView = vk === '3d' ? (state.cartMode ? 'cartHero' : '3d') : vk;
       scene3d.setCameraView(targetView);
@@ -514,6 +539,7 @@ function applyPreset(key, overrideTime = null) {
     state.speedMult = 0.5;
   }
   state.view = '3d';
+  state.moonCamTarget = 'earth';
   scene3d.setCameraView(state.cartMode ? 'cartHero' : '3d');
 
   const m = computeMetrics({ ...state, t: 0 });
