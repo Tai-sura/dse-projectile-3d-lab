@@ -291,7 +291,7 @@ export const PRESETS = {
   range45: { u: 28, theta: 45, h0: 0, wall: false, wallX: 69.5, wallH: 9.5, compareAngles: true, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.78 },
   wallDelta: { u: 23.5, theta: 45, h0: 0, wall: true, wallX: 44.5, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.72 },
   peakTrap: { u: 24, theta: 52, h0: 2, wall: false, wallX: 50.5, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 'peak' },
-  lineTan: { u: 22, theta: 48, h0: 2, wall: false, wallX: 41.5, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: true, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.65 },
+  lineTan: { u: 22, theta: 48, h0: 2, wall: true, wallX: 34.1, wallH: 13.7, compareAngles: false, compareMoon: false, dropSphere: false, showLine: true, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.65 },
   cannonCart: { u: Math.hypot(2, 5), theta: (Math.atan2(5, 2) * 180) / Math.PI, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: true, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.62 },
   moon: { u: 18, theta: 45, h0: 0, wall: false, wallX: 24.5, wallH: 9.5, compareAngles: false, compareMoon: true, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.28 },
   scaleSummary: { u: 23.5, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: true, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: true, summaryFocus: 'auto', pauseFraction: 0.62 },
@@ -344,7 +344,12 @@ export const EXAM_PINS = [
     shortEn: 'Downward g',
     color: '#f97316',
     tags: [{ cat: 'phy', loZh: '物理 重力加速度' }],
-    getPos: (m) => (m.cartMode ? [Math.max(0.25, m.cur.x), Math.max(0.18, m.cur.y - 0.18), 0.48] : [Math.max(m.isVertical ? 1.4 : 3.5, m.cur.x), Math.max(1.5, m.cur.y - 1.5), 0.25]),
+    getPos: (m) =>
+      m.cartMode
+        ? [Math.max(0.25, m.cur.x), Math.max(0.18, m.cur.y - 0.18), 0.48]
+        : m.hitWallAtWall && m.cur.x >= m.wallX - 0.5
+          ? [Math.max(3.5, m.cur.x - 4.6), Math.max(2.5, m.cur.y - 3.0), 0.25]
+          : [Math.max(m.isVertical ? 1.4 : 3.5, m.cur.x), Math.max(1.5, m.cur.y - 1.5), 0.25],
     zh: {
       title: '重力加速度全程垂直向下恆為 g',
       formula: 'ax = 0  |  ay = −g（地球 = 9.81 m s⁻²；月球比較 = 1.62 m s⁻²）',
@@ -384,7 +389,12 @@ export const EXAM_PINS = [
     shortEn: 'Tangent Angle',
     color: '#fbbf24',
     tags: [{ cat: 'phy', loZh: '物理 合速度方向' }],
-    getPos: (m) => (m.cartMode ? [m.cur.x + 0.22, m.cur.y + 0.16, 0.48] : [m.cur.x + 1.2, m.cur.y + 1.1, 0.3]),
+    getPos: (m) =>
+      m.cartMode
+        ? [m.cur.x + 0.22, m.cur.y + 0.16, 0.48]
+        : m.hitWallAtWall && m.cur.x >= m.wallX - 0.5
+          ? [m.cur.x + 5.2, Math.max(5.5, m.cur.y - 2.2), 0.3]
+          : [m.cur.x + 1.2, m.cur.y + 1.1, 0.3],
     zh: {
       title: '合速率與軌跡傾角 φ',
       formula: '|v| = √(vx² + vy²)  |  tan φ = vy / vx',
@@ -404,7 +414,10 @@ export const EXAM_PINS = [
     shortEn: 'Wall Δ_w',
     color: '#34d399',
     tags: [{ cat: 'core', loZh: '數學判別式 LO 1.5/8.3' }],
-    getPos: (m) => [m.wallX, m.wallH + 1.3, 0.2],
+    getPos: (m) =>
+      m.lineStatus !== 'none'
+        ? [m.wallX + 5.2, Math.max(3.8, m.wallH * 0.45), 0.2]
+        : [m.wallX, m.wallH + 1.3, 0.2],
     zh: {
       title: '牆位判別式 Δ_w 與過牆不等式',
       formula: 'Δ_w = b² − 4a(h₀ − Hw)  |  過牆須同時滿足 y(xw) ≥ Hw（xw ∈ [r₁, r₂]）',

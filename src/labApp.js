@@ -395,7 +395,15 @@ function buildStaticControls() {
         if (tk === 'wall') {
           state.wall = !state.wall;
           if (state.wall) {
-            state.wallX = computeDescendingWallX(state);
+            const mCur = computeMetrics(state);
+            const p2 = state.showLine && mCur.lineIntersections.length === 2 ? mCur.lineIntersections[1] : null;
+            if (p2 && p2.x > mCur.h && p2.x >= 6 && p2.x <= 85 && p2.y >= 2 && p2.y <= 21.8) {
+              state.wallX = Math.round(p2.x * 10) / 10;
+              const yAt = mCur.a * state.wallX * state.wallX + mCur.b * state.wallX + mCur.c;
+              state.wallH = Math.min(22, Math.ceil((yAt + 0.08) * 10) / 10);
+            } else {
+              state.wallX = computeDescendingWallX(state);
+            }
             const mW = computeMetrics(state);
             state.t = Math.min(state.t, mW.tStop);
           }
@@ -472,7 +480,7 @@ function applyPreset(key, overrideTime = null) {
   state.u = p.u;
   state.theta = p.theta;
   state.h0 = p.h0;
-  state.wall = p.wall;
+  state.wall = state.lens === 'maths' ? false : p.wall;
   state.wallX = p.wallX;
   state.wallH = p.wallH;
   state.compareAngles = p.compareAngles;

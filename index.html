@@ -8,11 +8,20 @@
   <meta property="og:description" content="以 3D 互動視覺化掌握 HKDSE 拋體運動核心（2025 DSE Q.2 炮彈飛車、KE/PE 能量、速度向量）與數學判別式 Δ。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23040711'/><path d='M10 50 Q32 8 54 50' fill='none' stroke='%23fbbf24' stroke-width='5' stroke-linecap='round'/><circle cx='32' cy='29' r='5' fill='%2338bdf8'/></svg>" />
   <title>HKDSE 物理 × 判別式 · 3D 拋體實驗室</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;600;700;800;900&family=Noto+Serif+HK:ital,wght@0,600;1,600;1,700&display=swap" rel="stylesheet" />
   <style>
-:root {
+    @font-face {
+      font-family: 'Noto Sans HK';
+      src: url('./assets/fonts/NotoSansHK-VF.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Noto Serif HK';
+      src: url('./assets/fonts/NotoSerifHK-VF.ttf') format('truetype');
+      font-weight: 200 900;
+      font-display: swap;
+    }
+    :root {
       --bg: #040711;
       --glass: rgba(8, 15, 32, 0.86);
       --glass-strong: rgba(6, 11, 24, 0.95);
@@ -871,7 +880,7 @@
         </div>
         <div class="slider-item" id="item-wall-x" style="display:none">
           <div class="slider-head"><label for="sl-wallX" id="lbl-wallX"></label><b id="num-wallX"></b></div>
-          <input type="range" id="sl-wallX" min="6" max="85" step="0.5" value="24" />
+          <input type="range" id="sl-wallX" min="6" max="85" step="0.1" value="24" />
         </div>
         <div class="slider-item" id="item-wall-h" style="display:none">
           <div class="slider-head"><label for="sl-wallH" id="lbl-wallH"></label><b id="num-wallH"></b></div>
