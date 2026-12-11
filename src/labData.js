@@ -38,7 +38,7 @@ export const I18N = {
     presets: {
       horiz: '🏔️ 高台平拋',
       range45: '🎯 45° 最大射程',
-      wallDelta: '🧱 Δ_w 跨越高牆',
+      wallDelta: '🧱 Δ_w 牆位判定',
       peakTrap: '🏀 最高點陷阱',
       lineTan: '📏 直線聯立／相切',
       cannonCart: '🚗 2025 DSE 炮彈飛車',
@@ -63,7 +63,7 @@ export const I18N = {
       cartVx: '飛車初速 vx (m s⁻¹)',
       cartVy: '豎直初速 uy (m s⁻¹)',
       sumPhase: '🔭 尺度變焦',
-      sumG: '🌍→🌙 重力 g',
+      sumG: '🌙 遠景對照重力 g',
     },
     cart: {
       title: '🛒 2025 DSE Q.2（m = 0.01 kg · y = 0 對齊發射水平線 P）',
@@ -95,7 +95,7 @@ export const I18N = {
       cards: [
         { k: '🔍 近看 2.04 m', t: '🚗 2025 DSE 炮彈飛車', d: 'vx=2, uy=5 · 0.25s 頻閃等距 Δx=0.50m ≡ 高台 u=5.39, θ=68.2°' },
         { k: '📐 中看 30.4 m', t: '🏔️ 高台平拋 (h₀=14m)', d: 'θ=0°, uy=0 · 落地時間僅由高度決定 T=1.69s' },
-        { k: '📐 中看 56.3 m', t: '🧱 跨越高牆 (Δ_w)', d: 'θ=45°, u=23.5 · Δ_w 判別式＋安全區間 [r₁, r₂]' },
+        { k: '📐 中看 56.3 m', t: '🧱 牆位判定 (Δ_w)', d: 'θ=45°, u=23.5 · Δ_w 判別式＋安全區間 [r₁, r₂]' },
         { k: '🌍 遠看 200 m', t: '🌙 地球 vs 月球', d: 'g: 9.81 → 1.62 m s⁻² · 射程與時間同步放大 6.06×' },
       ],
     },
@@ -132,7 +132,7 @@ export const I18N = {
     verticalMathSub: '退化為一維垂直運動 y(t) = h₀ + ut − ½gt²，非 x-y 拋物線',
     vertexLbl: '頂點 (h, k)',
     deltaCleared: 'Δ_w > 0 且牆位落於安全區間 · 成功跨越！',
-    deltaGrazing: 'Δ_w ≈ 0 · 擦頂掠過！',
+    deltaGrazing: 'y(xw) ≈ Hw · 擦頂掠過！',
     deltaHitLow: 'Δ_w < 0（無實根／兩個非實根）· 最高點低於牆高，撞牆',
     deltaHitWrong: 'Δ_w ≥ 0 但牆位在安全區間之外 · 撞牆！',
     deltaBeyondRange: '拋體已於牆前落地（未及高牆）',
@@ -167,7 +167,7 @@ export const I18N = {
     presets: {
       horiz: '🏔️ Cliff Horizontal',
       range45: '🎯 45° Max Range',
-      wallDelta: '🧱 Wall Δ_w Clearance',
+      wallDelta: '🧱 Δ_w Wall Check',
       peakTrap: '🏀 Peak KE Trap',
       lineTan: '📏 Line & Tangent',
       cannonCart: '🚗 2025 DSE Cannon Cart',
@@ -192,7 +192,7 @@ export const I18N = {
       cartVx: 'Cart Speed vx (m s⁻¹)',
       cartVy: 'Vertical uy (m s⁻¹)',
       sumPhase: '🔭 Scale Zoom',
-      sumG: '🌍→🌙 Gravity g',
+      sumG: '🌙 Far Compare g',
     },
     cart: {
       title: '🛒 2025 DSE Q.2 (m = 0.01 kg · y = 0 Level of Projection P)',
@@ -224,7 +224,7 @@ export const I18N = {
       cards: [
         { k: '🔍 Near 2.04 m', t: '🚗 2025 DSE Cannon Cart', d: 'vx=2, uy=5 · 0.25s strobe Δx=0.50m ≡ u=5.39, θ=68.2°' },
         { k: '📐 Mid 30.4 m', t: '🏔️ Cliff Horizontal (h₀=14m)', d: 'θ=0°, uy=0 · Flight time depends only on height T=1.69s' },
-        { k: '📐 Mid 56.3 m', t: '🧱 Wall Δ_w Clearance', d: 'θ=45°, u=23.5 · Discriminant Δ_w & safe interval [r₁, r₂]' },
+        { k: '📐 Mid 56.3 m', t: '🧱 Δ_w Wall Check', d: 'θ=45°, u=23.5 · Discriminant Δ_w & safe interval [r₁, r₂]' },
         { k: '🌍 Far 200 m', t: '🌙 Earth vs Moon', d: 'g: 9.81 → 1.62 m s⁻² · Both R & T scale up 6.06×' },
       ],
     },
@@ -261,8 +261,8 @@ export const I18N = {
     verticalMathSub: '1D motion y(t) = h₀ + ut − ½gt² (degenerate parabola)',
     vertexLbl: 'Vertex (h, k)',
     deltaCleared: 'Δ_w > 0 & xw in safe interval · Clears Wall!',
-    deltaGrazing: 'Δ_w ≈ 0 · Grazing Wall Top!',
-    deltaHitLow: 'Δ_w < 0 (No real / 2 non-real roots) · Peak < Wall Height',
+    deltaGrazing: 'y(xw) ≈ Hw · Grazing Wall Top!',
+    deltaHitLow: 'Δ_w < 0 (No real / 2 non-real roots) · Peak < Wall Height, Hits Wall!',
     deltaHitWrong: 'Δ_w ≥ 0 yet wall outside safe interval · Hits Wall!',
     deltaBeyondRange: 'Projectile lands before reaching wall',
     wallImpactNote: '⚠️ Frozen at wall impact (rebound & energy loss not modelled)',

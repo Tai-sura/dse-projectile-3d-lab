@@ -248,6 +248,7 @@ function buildStaticControls() {
     setIndexedBtn(b, String(presetSeq), txt.presets[key]);
     b.setAttribute('aria-pressed', String(state.preset === key));
     b.onclick = () => {
+      if (state.lens !== 'maths') savedFusionPreset = null;
       applyPreset(key);
       stepFrame(false);
     };
@@ -796,7 +797,7 @@ function updateHUD(m, sceneDebug) {
     const signC = m.c >= 0 ? '+' : '−';
     document.getElementById('val-quad-std').textContent =
       `y ≈ ${fmtSig(m.a)}x² ${signB} ${fmtAbsSig(m.b)}x ${signC} ${fmtAbsSig(m.c)}`;
-    document.getElementById('val-vertex').textContent = `頂點 (${fmtSig(m.h)}, ${fmtSig(m.k)})`;
+    document.getElementById('val-vertex').textContent = `${state.lang === 'zh' ? '頂點' : 'Vertex'} (${fmtSig(m.h)}, ${fmtSig(m.k)})`;
   }
 
   // Wall Discriminant Δ_w
@@ -878,7 +879,7 @@ function updateHUD(m, sceneDebug) {
   document.getElementById('val-t-h').textContent = `${fmtSig(m.tFlight)} s  |  ${fmtSig(m.k)} m`;
   document.getElementById('val-vxy').textContent = `${fmtSig(m.cur.vx)}  |  ${fmtSig(m.cur.vy)} m s⁻¹`;
   document.getElementById('lbl-speed-phi').textContent = state.lang === 'zh' ? '合速率 |v| · 傾角 φ | a' : 'Speed |v| · Dir φ | a';
-  document.getElementById('val-speed-phi').textContent = `${fmtSig(m.cur.speed)} m s⁻¹ (${Math.round(m.cur.phiDeg)}°) | −${EARTH_G}`;
+  document.getElementById('val-speed-phi').textContent = `${fmtSig(m.cur.speed)} m s⁻¹ (${Math.round(m.cur.phiDeg)}°) | −${EARTH_G} m s⁻²`;
 
   document.getElementById('lbl-energy-title').textContent =
     state.lang === 'zh'
@@ -1147,8 +1148,14 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
   };
 });
 
+let savedFusionPreset = null;
+
 ['physics', 'maths', 'fusion'].forEach((lens) => {
   document.getElementById(`btn-lens-${lens}`).onclick = () => {
+    const prevLens = state.lens;
+    if (prevLens === 'fusion' && lens !== 'fusion') {
+      savedFusionPreset = state.preset;
+    }
     state.lens = lens;
     if (lens === 'maths') {
       state.mobHudTab = 'maths';
@@ -1174,6 +1181,11 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
         state.showLine = false;
         syncSlidersDOM();
       }
+    } else if (lens === 'fusion') {
+      if (savedFusionPreset && savedFusionPreset !== state.preset) {
+        applyPreset(savedFusionPreset);
+      }
+      savedFusionPreset = null;
     }
     document.querySelectorAll('.lens-btn').forEach((b) => {
       const act = b.dataset.lens === lens;

@@ -967,7 +967,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     wRing.rotation.x = Math.PI * 0.5;
     wRing.position.set(vW * tWall, 0.05, 0);
     sumMidGrp.add(wRing);
-    const lblWall = makeSpriteLabel('🧱 跨越高牆 R=56.3m', '#fde68a', 13.5, 24, true);
+    const lblWall = makeSpriteLabel('🧱 牆位判定 R=56.3m', '#fde68a', 13.5, 24, true);
     lblWall.material.userData.baseOpacity = 1.0;
     sumMidMats.push(lblWall.material);
     lblWall.position.set(29.5, 17.5, 0.3);
@@ -1789,8 +1789,15 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         camState.target.set(m.cur.x + 2.5, Math.max(5.5, m.cur.y), 0);
         camState.dist = 24;
       } else if (camState.view === 'landing') {
-        camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
-        camState.dist = 28;
+        if (state.compareMoon && !state.wall) {
+          const span = Math.max(40, m.moonRange - m.stopX);
+          camState.target.set((m.stopX + m.moonRange) * 0.5, 6.0, 0);
+          const fitW = (span * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+          camState.dist = clamp(Math.max(fitW, 95), 95, 290);
+        } else {
+          camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
+          camState.dist = 28;
+        }
       } else if ((camState.view === 'horizHero' || (state.preset === 'horiz' && camState.view === '3d')) && asp >= 1.0) {
         camState.target.set(maxSpanX * 0.56, maxSpanY * 0.58, 0);
         const fitW = (maxSpanX * 1.62) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
@@ -1913,6 +1920,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     return {
       axisTier: builtAxisTier,
       camDist: liveDist,
+      camTargetX: camState.curLook.x,
       camYaw: camState.yaw,
       camPitch: camState.pitch,
       camView: camState.view,
