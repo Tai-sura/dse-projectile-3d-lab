@@ -46,6 +46,7 @@ const state = {
   t: 1.4,
   playing: true,
   speedMult: 0.5,
+  showVectors: false,
   showPins: false,
   showPhyCard: false,
   showMathCard: false,
@@ -178,11 +179,17 @@ function buildStaticControls() {
   document.getElementById('lbl-assumptions').textContent = txt.assumptions;
   document.getElementById('lbl-hud-maths').textContent = txt.hudMaths;
   document.getElementById('lbl-hud-physics').textContent = txt.hudPhysics;
+  const btnTogVec = document.getElementById('btn-toggle-vec');
+  const btnMobVec = document.getElementById('btn-mob-vec');
+  const btnSumVec = document.getElementById('btn-sum-vec');
   const btnTogPhy = document.getElementById('btn-toggle-phy');
   const btnTogMath = document.getElementById('btn-toggle-math');
   const btnResetPos = document.getElementById('btn-reset-hud-pos');
   const btnHidePhy = document.getElementById('btn-hide-physics');
   const btnHideMath = document.getElementById('btn-hide-maths');
+  btnTogVec.textContent = txt.hudCtrl.toggleVec;
+  btnMobVec.textContent = txt.hudCtrl.toggleVecShort;
+  btnSumVec.textContent = txt.hudCtrl.toggleVec;
   btnTogPhy.textContent = txt.hudCtrl.togglePhy;
   btnTogMath.textContent = txt.hudCtrl.toggleMath;
   btnResetPos.textContent = txt.hudCtrl.resetPos;
@@ -839,6 +846,7 @@ function saveUserSimState() {
     playing: state.playing,
     speedMult: state.speedMult,
     mobHudTab: state.mobHudTab,
+    showVectors: state.showVectors,
     showPhyCard: state.showPhyCard,
     showMathCard: state.showMathCard,
   };
@@ -887,6 +895,13 @@ function updateHUD(m, sceneDebug) {
   btnTogPhy.setAttribute('aria-pressed', String(Boolean(state.showPhyCard)));
   btnTogMath.classList.toggle('active', Boolean(state.showMathCard));
   btnTogMath.setAttribute('aria-pressed', String(Boolean(state.showMathCard)));
+  ['btn-toggle-vec', 'btn-mob-vec', 'btn-sum-vec'].forEach((id) => {
+    const vb = document.getElementById(id);
+    if (vb) {
+      vb.classList.toggle('active', Boolean(state.showVectors));
+      vb.setAttribute('aria-pressed', String(Boolean(state.showVectors)));
+    }
+  });
   const hasDraggedVisible = isMathsOnly ? Boolean(state.hudPos.maths) : Boolean(state.hudPos.physics || state.hudPos.maths);
   btnResetPos.style.display = !m.summaryMode && hasDraggedVisible ? '' : 'none';
 
@@ -1064,7 +1079,7 @@ function updateHUD(m, sceneDebug) {
   document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
   document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
   document.getElementById('summary-panel').classList.toggle('mob-hide', state.mobHudTab === 'hide');
-  document.querySelectorAll('.mob-tab').forEach((b) => {
+  document.querySelectorAll('.mob-tab[data-mtab]').forEach((b) => {
     const active = b.dataset.mtab === state.mobHudTab;
     b.classList.toggle('active', active);
     b.setAttribute('aria-pressed', String(active));
@@ -1249,9 +1264,17 @@ function stepFrame(instantCam = false) {
 }
 
 // Event Wiring
-document.querySelectorAll('.mob-tab').forEach((b) => {
+document.querySelectorAll('.mob-tab[data-mtab]').forEach((b) => {
   b.onclick = () => {
     state.mobHudTab = b.dataset.mtab;
+    markDirty();
+    stepFrame(false);
+  };
+});
+
+['btn-toggle-vec', 'btn-mob-vec', 'btn-sum-vec'].forEach((id) => {
+  document.getElementById(id).onclick = () => {
+    state.showVectors = !state.showVectors;
     markDirty();
     stepFrame(false);
   };

@@ -121,6 +121,8 @@ export const I18N = {
     hudMaths: '📐 數學判別式 Δ',
     hudPhysics: '⚡ 物理拋體與力學核心',
     hudCtrl: {
+      toggleVec: '↗ 向量標註 (v, θ, g)',
+      toggleVecShort: '↗ 向量',
       togglePhy: '⚡ 物理資訊框',
       toggleMath: '📐 判別式資訊框',
       resetPos: '↺ 重設框位',
@@ -250,6 +252,8 @@ export const I18N = {
     hudMaths: '📐 MATHS DISCRIMINANT Δ',
     hudPhysics: '⚡ PHYSICS PROJECTILE CORE',
     hudCtrl: {
+      toggleVec: '↗ Vectors (v, θ, g)',
+      toggleVecShort: '↗ Vec',
       togglePhy: '⚡ Physics HUD',
       toggleMath: '📐 Maths Δ HUD',
       resetPos: '↺ Reset Pos',
