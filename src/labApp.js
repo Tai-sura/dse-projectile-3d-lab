@@ -282,7 +282,7 @@ function buildStaticControls() {
     b.dataset.view = vk;
     b.className = `cam-btn ${state.view === vk && (!state.cartMode || state.cartFrame !== 'trolley') ? 'active' : ''}`;
     let btnLabel = label;
-    if (state.compareMoon && state.view === vk && (vk === 'landing' || vk === 'follow')) {
+    if ((state.compareMoon || state.summaryMode) && state.view === vk && (vk === 'landing' || vk === 'follow')) {
       const targetTxt =
         state.lang === 'zh'
           ? state.moonCamTarget === 'moon'
@@ -297,7 +297,7 @@ function buildStaticControls() {
     setIndexedBtn(b, camLetters[camSeq++] || '', btnLabel);
     b.setAttribute('aria-pressed', String(state.view === vk));
     b.onclick = () => {
-      if (state.compareMoon && (vk === 'landing' || vk === 'follow')) {
+      if ((state.compareMoon || state.summaryMode) && (vk === 'landing' || vk === 'follow')) {
         if (state.view === vk) {
           state.moonCamTarget = state.moonCamTarget === 'earth' ? 'moon' : 'earth';
         } else {
@@ -591,8 +591,8 @@ function syncSlidersDOM() {
   document.getElementById('item-h0').style.display = hideAllSliders || state.cartMode ? 'none' : 'block';
   document.getElementById('item-cart-vx').style.display = !hideAllSliders && state.cartMode ? 'block' : 'none';
   document.getElementById('item-cart-vy').style.display = !hideAllSliders && state.cartMode ? 'block' : 'none';
-  document.getElementById('item-wall-x').style.display = !hideAllSliders && !state.cartMode && state.wall ? 'block' : 'none';
-  document.getElementById('item-wall-h').style.display = !hideAllSliders && !state.cartMode && state.wall ? 'block' : 'none';
+  document.getElementById('item-wall-x').style.display = (!hideAllSliders && !state.cartMode && state.wall) || state.summaryMode ? 'block' : 'none';
+  document.getElementById('item-wall-h').style.display = (!hideAllSliders && !state.cartMode && state.wall) || state.summaryMode ? 'block' : 'none';
   document.getElementById('item-line-m').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'block' : 'none';
   document.getElementById('item-line-d').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'block' : 'none';
   document.getElementById('item-sum-phase').style.display = state.summaryMode ? 'block' : 'none';

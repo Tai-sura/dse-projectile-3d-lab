@@ -803,6 +803,12 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   let sumHorizBall = null;
   let sumHorizDrop = null;
   let sumWallBall = null;
+  let sumWall = null;
+  let sumWallEdge = null;
+  let sumWallPassRing = null;
+  let sumWallCurveMesh = null;
+  let lastSummaryWallX = 44.5;
+  let lastSummaryWallBlocked = true;
   let sumMoonBall = null;
   let sumMoonHalo = null;
   let summaryBuilt = false;
@@ -947,20 +953,24 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     lblHoriz.position.set(14.5, 13.8, 0.3);
     sumMidGrp.add(lblHoriz);
 
-    // 3. Mid-Lower (0 - 56.3 m): Wall Clearance (wall at x = 35 m so Cliff R=30.4m lands in front with zero penetration)
+    // 3. Mid-Lower (0 - 56.3 m): Wall Check (wall defaults to x = 44.5 m on descending branch, syncs with wallX/wallH sliders)
     const vW = 23.5 * Math.SQRT1_2;
     const tWall = (2 * vW) / EARTH_G;
     const wCurve = new ExactProjectileCurve(vW, vW, 0, EARTH_G, tWall, 0, 1, 0);
-    sumMidGrp.add(new THREE.Mesh(new THREE.TubeGeometry(wCurve, 96, 0.17, 8, false), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#ffd978' }), 1.0)));
-    const sumWall = new THREE.Mesh(new THREE.BoxGeometry(0.85, 9.5, 4.8), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#34d399', opacity: 0.28 }), 0.28));
-    sumWall.position.set(35, 4.75, 0);
+    sumMidGrp.add(new THREE.Mesh(new THREE.TubeGeometry(wCurve, 96, 0.11, 8, false), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#ffd978', opacity: 0.24 }), 0.24)));
+    sumWallCurveMesh = new THREE.Mesh(new THREE.TubeGeometry(wCurve, 96, 0.17, 8, false), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#ffd978' }), 1.0));
+    sumMidGrp.add(sumWallCurveMesh);
+    sumWall = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1, 4.8), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fb7185', opacity: 0.28 }), 0.28));
+    sumWall.scale.set(1, 9.5, 1);
+    sumWall.position.set(44.5 + 0.425, 4.75, 0);
     sumMidGrp.add(sumWall);
-    const sumWallEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.85, 9.5, 4.8)), trackFadeMat(sumMidMats, new THREE.LineBasicMaterial({ color: '#34d399' }), 1.0));
+    sumWallEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.85, 1, 4.8)), trackFadeMat(sumMidMats, new THREE.LineBasicMaterial({ color: '#fb7185' }), 1.0));
+    sumWallEdge.scale.set(1, 9.5, 1);
     sumWallEdge.position.copy(sumWall.position);
     sumMidGrp.add(sumWallEdge);
-    const wallPassRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.10, 10, 32), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#34d399' }), 1.0));
-    wallPassRing.position.set(35, 13.24, 0.05);
-    sumMidGrp.add(wallPassRing);
+    sumWallPassRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.10, 10, 32), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fb7185' }), 1.0));
+    sumWallPassRing.position.set(44.5, 9.32, 0.05);
+    sumMidGrp.add(sumWallPassRing);
     sumWallBall = new THREE.Mesh(new THREE.SphereGeometry(0.65, 20, 20), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fff4cf' }), 1.0));
     sumMidGrp.add(sumWallBall);
     const wRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 10, 28), trackFadeMat(sumMidMats, new THREE.MeshBasicMaterial({ color: '#fbbf24' }), 1.0));
@@ -1437,12 +1447,49 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         sumHorizDrop.position.set(0, Math.max(0, 14 - 0.5 * EARTH_G * tH * tH), -0.1);
       }
       const vW = 23.5 * Math.SQRT1_2;
-      const tW = Math.min(sumT % 4.2, (2 * vW) / EARTH_G);
+      const tFlightW = (2 * vW) / EARTH_G;
+      const rangeW = vW * tFlightW;
+      const aW = -EARTH_G / (2 * vW * vW);
+      const sWallX = clamp(Number(state.wallX ?? 44.5), 6, 85);
+      const sWallH = clamp(Number(state.wallH ?? 9.5), 2, 22);
+      const yAtWall = aW * sWallX * sWallX + sWallX;
+      const isBeyond = sWallX > rangeW + 0.05;
+      const isGrazing = !isBeyond && Math.abs(yAtWall - sWallH) <= 0.06;
+      const hitsWall = !isBeyond && yAtWall < sWallH - 0.06;
+      const tStopW = hitsWall ? clamp(sWallX / vW, 0, tFlightW) : tFlightW;
+      const wallCol = isBeyond ? '#94a3b8' : isGrazing ? '#fbbf24' : hitsWall ? '#fb7185' : '#34d399';
+      lastSummaryWallX = sWallX;
+      lastSummaryWallBlocked = hitsWall;
+
+      if (sumWall && sumWallEdge) {
+        sumWall.scale.set(1, sWallH, 1);
+        sumWall.position.set(sWallX + 0.425, sWallH * 0.5, 0);
+        sumWall.material.color.set(wallCol);
+        sumWallEdge.scale.set(1, sWallH, 1);
+        sumWallEdge.position.copy(sumWall.position);
+        sumWallEdge.material.color.set(wallCol);
+      }
+      if (sumWallPassRing) {
+        sumWallPassRing.visible = !isBeyond && yAtWall > 0;
+        if (sumWallPassRing.visible) {
+          sumWallPassRing.position.set(sWallX, yAtWall, 0.05);
+          sumWallPassRing.material.color.set(wallCol);
+        }
+      }
+      if (sumWallCurveMesh) {
+        const idxTotW = sumWallCurveMesh.geometry.index ? sumWallCurveMesh.geometry.index.count : sumWallCurveMesh.geometry.attributes.position.count;
+        const stopFracW = clamp01(tStopW / Math.max(0.05, tFlightW));
+        sumWallCurveMesh.geometry.setDrawRange(0, Math.floor(idxTotW * stopFracW));
+      }
+
+      const tW = Math.min(sumT % 4.2, tStopW);
       if (sumWallBall) sumWallBall.position.set(vW * tW, Math.max(0, vW * tW - 0.5 * EARTH_G * tW * tW), 0);
       const farG = clamp(Number(state.summaryFarG ?? MOON_G), MOON_G, EARTH_G);
       rebuildSummaryFarCurve(farG);
       const vM = 18 * Math.SQRT1_2;
-      const tM = clamp(sumT, 0, (2 * vM) / farG);
+      const tFlightM = (2 * vM) / farG;
+      const farRange = vM * tFlightM;
+      const tM = clamp(sumT, 0, tFlightM);
       if (sumMoonBall) sumMoonBall.position.set(vM * tM, Math.max(0, vM * tM - 0.5 * farG * tM * tM), -0.4);
       if (sumMoonHalo && sumMoonBall) sumMoonHalo.position.copy(sumMoonBall.position);
 
@@ -1453,14 +1500,23 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
 
       if (camState.view === 'landing') {
-        camState.target.set(33, 6.5, 0);
-        camState.dist = 28;
+        if (state.moonCamTarget === 'moon') {
+          camState.target.set(farRange, 4.0, -0.4);
+          camState.dist = 34;
+        } else {
+          camState.target.set(sWallX, Math.max(4.5, sWallH * 0.5), 0);
+          camState.dist = 28;
+        }
         camState.yaw = -0.52;
         camState.pitch = 0.28;
       } else if (camState.view === 'follow') {
         const foc = state.summaryFocus || 'auto';
         const ph = state.summaryPhase ?? 0;
-        if (foc === 'near' || (foc === 'auto' && ph < 0.22)) {
+        if (state.moonCamTarget === 'moon') {
+          const mp = sumMoonBall ? sumMoonBall.position : new THREE.Vector3(60, 25, -0.4);
+          camState.target.set(mp.x + 3.5, Math.max(8.5, mp.y), -0.4);
+          camState.dist = 38;
+        } else if (foc === 'near' || (foc === 'auto' && ph < 0.22)) {
           camState.target.set(cbx, Math.max(0.45, cby), Z_CART_SPLIT * 0.5);
           camState.dist = 3.2;
         } else if (foc === 'far' || (foc === 'auto' && ph > 0.72)) {
@@ -1469,7 +1525,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
           camState.dist = 55;
         } else {
           const wp = sumWallBall ? sumWallBall.position : new THREE.Vector3(24, 9, 0);
-          camState.target.set(wp.x + 2, Math.max(5.5, wp.y), 0);
+          camState.target.set(wp.x + 2.5, Math.max(5.5, wp.y), 0);
           camState.dist = 24;
         }
       } else if (camState.view !== 'custom') {
@@ -1837,7 +1893,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       sumMidGrp.visible = midFade > 0.02;
       sumMidMats.forEach((mt) => { mt.opacity = (mt.userData.baseOpacity ?? 1) * midFade; });
 
-      const farFade = clamp((refDist - 72) / 36, 0, 1);
+      const trackingMoon = (camState.view === 'landing' || camState.view === 'follow') && state.moonCamTarget === 'moon';
+      const farFade = trackingMoon ? 1.0 : clamp((refDist - 72) / 36, 0, 1);
       sumFarGrp.visible = farFade > 0.02;
       planetsGroup.visible = farFade > 0.02;
       sumFarMats.forEach((mt) => { mt.opacity = (mt.userData.baseOpacity ?? 1) * farFade; });
@@ -1931,7 +1988,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       strobeCount: currentStrobeCount,
       obliqueVisible: cartGroup.visible && obliqueGroup.visible,
       summaryVisible: summaryGroup.visible,
-      summaryWallX: 35,
+      summaryWallX: lastSummaryWallX,
+      summaryWallBlocked: lastSummaryWallBlocked,
       summaryFarG: curFarG,
       summaryFarRange: (2 * curFarV * curFarV) / curFarG,
       sumTrolleyX: sumTrolley ? sumTrolley.group.position.x : 0,
