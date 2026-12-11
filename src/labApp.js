@@ -283,14 +283,11 @@ function buildStaticControls() {
     b.className = `cam-btn ${state.view === vk && (!state.cartMode || state.cartFrame !== 'trolley') ? 'active' : ''}`;
     let btnLabel = label;
     if ((state.compareMoon || state.summaryMode) && state.view === vk && (vk === 'landing' || vk === 'follow')) {
-      const targetTxt =
+      const targetMap =
         state.lang === 'zh'
-          ? state.moonCamTarget === 'moon'
-            ? '🌙月球'
-            : '🌍地球'
-          : state.moonCamTarget === 'moon'
-            ? '🌙Moon'
-            : '🌍Earth';
+          ? { earth: '🌍地球', moon: '🌙月球', cart: '🚗飛車' }
+          : { earth: '🌍Earth', moon: '🌙Moon', cart: '🚗Cart' };
+      const targetTxt = targetMap[state.moonCamTarget] || targetMap.earth;
       if (vk === 'landing') btnLabel = state.lang === 'zh' ? `落點特寫 · ${targetTxt}` : `Landing · ${targetTxt}`;
       else btnLabel = state.lang === 'zh' ? `追蹤砲彈 · ${targetTxt}` : `Follow · ${targetTxt}`;
     }
@@ -298,8 +295,10 @@ function buildStaticControls() {
     b.setAttribute('aria-pressed', String(state.view === vk));
     b.onclick = () => {
       if ((state.compareMoon || state.summaryMode) && (vk === 'landing' || vk === 'follow')) {
+        const cycle = state.summaryMode ? ['earth', 'moon', 'cart'] : ['earth', 'moon'];
         if (state.view === vk) {
-          state.moonCamTarget = state.moonCamTarget === 'earth' ? 'moon' : 'earth';
+          const curIdx = cycle.indexOf(state.moonCamTarget);
+          state.moonCamTarget = cycle[(curIdx + 1) % cycle.length];
         } else {
           state.view = vk;
           state.moonCamTarget = 'earth';

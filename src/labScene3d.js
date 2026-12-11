@@ -1503,26 +1503,27 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         if (state.moonCamTarget === 'moon') {
           camState.target.set(farRange, 4.0, -0.4);
           camState.dist = 34;
+          camState.yaw = -0.52;
+          camState.pitch = 0.28;
+        } else if (state.moonCamTarget === 'cart') {
+          camState.target.set(2.04, 0.25, 0);
+          camState.dist = 3.6;
+          camState.yaw = 0.42;
+          camState.pitch = 0.24;
         } else {
           camState.target.set(sWallX, Math.max(4.5, sWallH * 0.5), 0);
           camState.dist = 28;
+          camState.yaw = -0.52;
+          camState.pitch = 0.28;
         }
-        camState.yaw = -0.52;
-        camState.pitch = 0.28;
       } else if (camState.view === 'follow') {
-        const foc = state.summaryFocus || 'auto';
-        const ph = state.summaryPhase ?? 0;
         if (state.moonCamTarget === 'moon') {
           const mp = sumMoonBall ? sumMoonBall.position : new THREE.Vector3(60, 25, -0.4);
           camState.target.set(mp.x + 3.5, Math.max(8.5, mp.y), -0.4);
           camState.dist = 38;
-        } else if (foc === 'near' || (foc === 'auto' && ph < 0.22)) {
+        } else if (state.moonCamTarget === 'cart') {
           camState.target.set(cbx, Math.max(0.45, cby), Z_CART_SPLIT * 0.5);
           camState.dist = 3.2;
-        } else if (foc === 'far' || (foc === 'auto' && ph > 0.72)) {
-          const mp = sumMoonBall ? sumMoonBall.position : new THREE.Vector3(60, 25, 0);
-          camState.target.set(mp.x + 2, Math.max(10, mp.y), 0);
-          camState.dist = 55;
         } else {
           const wp = sumWallBall ? sumWallBall.position : new THREE.Vector3(24, 9, 0);
           camState.target.set(wp.x + 2.5, Math.max(5.5, wp.y), 0);
