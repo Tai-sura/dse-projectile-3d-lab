@@ -503,7 +503,8 @@ function applyPreset(key, overrideTime = null) {
   if (key === 'peakTrap') {
     state.showPins = true;
     state.activePinId = 'peak';
-  } else if (state.activePinId === 'peak') {
+  } else {
+    state.showPins = false;
     state.activePinId = null;
   }
   if (state.cartMode || state.summaryMode) {
