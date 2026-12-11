@@ -508,19 +508,39 @@
     .row-flex { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
     .preset-strip, .toggle-strip, .cam-strip { display: flex; gap: 5px; flex-wrap: wrap; }
     .preset-btn, .toggle-btn, .cam-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       border: 1px solid rgba(148,163,184,0.28);
       background: rgba(15, 23, 42, 0.85);
       color: #cbd5e1;
       font: 700 12px 'Noto Sans HK', 'PingFang HK', sans-serif;
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 9px;
       cursor: pointer;
     }
+    .btn-idx {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 3px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.16);
+      color: #94a3b8;
+      font: 800 9.5px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+      flex-shrink: 0;
+    }
     .preset-btn.active { background: rgba(251, 191, 36, 0.18); border-color: var(--gold); color: #fde68a; }
+    .preset-btn.active .btn-idx { background: rgba(251, 191, 36, 0.28); color: #fde68a; }
     .toggle-btn.active { background: rgba(52, 211, 153, 0.16); border-color: var(--emerald); color: #6ee7b7; }
+    .toggle-btn.active .btn-idx { background: rgba(52, 211, 153, 0.28); color: #a7f3d0; }
     .cam-btn { border-color: rgba(56,189,248,0.28); color: #94a3b8; font-weight: 600; }
     .cam-btn.active { color: #7dd3fc; border-color: var(--cyan); background: rgba(56, 189, 248, 0.16); }
+    .cam-btn.active .btn-idx { background: rgba(56, 189, 248, 0.28); color: #bae6fd; }
     .cam-btn.pins-btn.active { border-color: var(--emerald); color: #6ee7b7; background: rgba(52, 211, 153, 0.16); }
+    .cam-btn.pins-btn.active .btn-idx { background: rgba(52, 211, 153, 0.28); color: #a7f3d0; }
 
     .sliders-grid {
       display: grid;
@@ -638,6 +658,7 @@
       .summary-cards { grid-template-columns: 1fr 1fr; gap: 4px; }
       .sum-d { font-size: 9.5px; line-height: 1.25; }
       .scale-bar-pill { font-size: 10px; padding: 2px 7px; bottom: 6px; left: 6px; }
+      .btn-idx { min-width: 13px; height: 13px; font-size: 8.5px; }
     }
 
     @media (max-height: 540px) {
@@ -657,7 +678,8 @@
       .formula-line { font-size: 11px; margin: 1px 0; }
       .kv-row { font-size: 10.5px; }
       .controls-dock { max-height: 36dvh; overflow-y: auto; padding: 4px 9px 2px; gap: 4px; }
-      .preset-btn, .toggle-btn, .cam-btn { font-size: 11px; padding: 3px 7px; }
+      .preset-btn, .toggle-btn, .cam-btn { font-size: 11px; padding: 3px 7px; gap: 3px; }
+      .btn-idx { min-width: 13px; height: 13px; font-size: 8.5px; }
       .slider-item { padding: 3px 7px; }
       .sliders-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px; }
       .playback-row { position: sticky; bottom: 0; background: var(--glass-strong); padding: 4px 0 3px; z-index: 6; border-top: 1px solid rgba(148, 163, 184, 0.16); }

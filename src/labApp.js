@@ -45,11 +45,11 @@ const state = {
   t: 1.4,
   playing: true,
   speedMult: 0.5,
-  showPins: true,
-  showPhyCard: true,
-  showMathCard: true,
+  showPins: false,
+  showPhyCard: false,
+  showMathCard: false,
   hudPos: { physics: null, maths: null },
-  mobHudTab: 'physics',
+  mobHudTab: 'hide',
   activePinId: null,
   quizOpen: false,
   quizIdx: 0,
@@ -252,15 +252,28 @@ function buildStaticControls() {
     sumCardsEl.appendChild(card);
   });
 
+  const setIndexedBtn = (btn, idxLbl, label) => {
+    btn.textContent = '';
+    const idxEl = document.createElement('span');
+    idxEl.className = 'btn-idx';
+    idxEl.setAttribute('aria-hidden', 'true');
+    idxEl.textContent = idxLbl;
+    const lblEl = document.createElement('span');
+    lblEl.textContent = label;
+    btn.append(idxEl, lblEl);
+  };
+
   const pStrip = document.getElementById('preset-strip');
   pStrip.innerHTML = '';
+  let presetSeq = 0;
   Object.keys(PRESETS).forEach((key) => {
     if (key === 'lineTan' && state.lens === 'physics') return;
     if (key !== 'lineTan' && state.lens === 'maths') return;
+    presetSeq += 1;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `preset-btn ${state.preset === key ? 'active' : ''}`;
-    b.textContent = txt.presets[key];
+    setIndexedBtn(b, String(presetSeq), txt.presets[key]);
     b.setAttribute('aria-pressed', String(state.preset === key));
     b.onclick = () => {
       applyPreset(key);
@@ -271,12 +284,14 @@ function buildStaticControls() {
 
   const cStrip = document.getElementById('cam-strip');
   cStrip.innerHTML = '';
+  const camLetters = ['A', 'B', 'C', 'D', 'E'];
+  let camSeq = 0;
   const appendPinsBtn = () => {
     const bp = document.createElement('button');
     bp.type = 'button';
     bp.id = 'btn-pins';
     bp.className = `cam-btn pins-btn ${state.showPins ? 'active' : ''}`;
-    bp.textContent = txt.pinsToggle;
+    setIndexedBtn(bp, camLetters[camSeq++] || '', txt.pinsToggle);
     bp.setAttribute('aria-pressed', String(state.showPins));
     bp.onclick = () => {
       state.showPins = !state.showPins;
@@ -291,7 +306,7 @@ function buildStaticControls() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `cam-btn ${state.view === vk ? 'active' : ''}`;
-    b.textContent = label;
+    setIndexedBtn(b, camLetters[camSeq++] || '', label);
     b.setAttribute('aria-pressed', String(state.view === vk));
     b.onclick = () => {
       state.view = vk;
@@ -307,6 +322,7 @@ function buildStaticControls() {
 
   const tStrip = document.getElementById('toggle-strip');
   tStrip.innerHTML = '';
+  const romanNums = ['i', 'ii', 'iii', 'iv'];
   const visibleToggles = state.cartMode || state.lens === 'maths'
     ? []
     : state.summaryMode
@@ -314,11 +330,11 @@ function buildStaticControls() {
       : state.preset === 'horiz'
         ? ['compareAngles', 'wall', 'dropSphere']
         : ['compareAngles', 'wall'];
-  visibleToggles.forEach((tk) => {
+  visibleToggles.forEach((tk, idx) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `toggle-btn ${!state.cartMode && state[tk] ? 'active' : ''}`;
-    b.textContent = txt.toggles[tk];
+    setIndexedBtn(b, romanNums[idx] || String(idx + 1), txt.toggles[tk]);
     b.setAttribute('aria-pressed', String(!state.cartMode && Boolean(state[tk])));
     b.onclick = () => {
       state[tk] = !state[tk];
@@ -375,6 +391,7 @@ function applyPreset(key, overrideTime = null) {
   state.cartFrame = p.cartFrame ?? 'ground';
   state.cartCompareOblique = p.cartCompareOblique ?? true;
   state.cartStrobe = p.cartStrobe ?? true;
+  if (state.cartMode) state.showPhyCard = true;
   state.summaryMode = Boolean(p.summaryMode);
   state.summaryFocus = p.summaryFocus ?? 'auto';
   state.summaryPhase = 0;
@@ -1023,6 +1040,7 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
     state.lens = lens;
     if (lens === 'maths') {
       state.mobHudTab = 'maths';
+      state.showMathCard = true;
       if (state.preset !== 'lineTan') {
         applyPreset('lineTan');
       } else {
@@ -1037,6 +1055,7 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
       syncSlidersDOM();
     } else if (lens === 'physics') {
       state.mobHudTab = 'physics';
+      state.showPhyCard = true;
       if (state.preset === 'lineTan') {
         applyPreset('horiz');
       } else if (state.showLine) {
