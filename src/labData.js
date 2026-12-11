@@ -29,7 +29,7 @@ export const I18N = {
   zh: {
     brand: 'HKDSE 物理 × 判別式 · 3D 拋體實驗室',
     lensPhysics: '⚡ 物理視角',
-    lensMaths: '📐 判別式視角',
+    lensMaths: '📐 數學視角',
     lensFusion: '🔥 雙科融合',
     langBtn: 'English',
     quizBtn: '🎯 DSE 小測',
@@ -156,7 +156,7 @@ export const I18N = {
   en: {
     brand: 'HKDSE Physics × Δ · 3D Lab',
     lensPhysics: '⚡ Physics View',
-    lensMaths: '📐 Discriminant View',
+    lensMaths: '📐 Maths View',
     lensFusion: '🔥 Dual Fusion',
     langBtn: '中文',
     quizBtn: '🎯 DSE Quiz',

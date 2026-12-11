@@ -252,6 +252,7 @@ function buildStaticControls() {
   const pStrip = document.getElementById('preset-strip');
   pStrip.innerHTML = '';
   Object.keys(PRESETS).forEach((key) => {
+    if (key === 'lineTan' && state.lens === 'physics') return;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `preset-btn ${state.preset === key ? 'active' : ''}`;
@@ -969,11 +970,20 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
     state.lens = lens;
     if (lens === 'maths') state.mobHudTab = 'maths';
     else if (lens === 'physics') state.mobHudTab = 'physics';
+    if (lens === 'physics') {
+      if (state.preset === 'lineTan') {
+        applyPreset('horiz');
+      } else if (state.showLine) {
+        state.showLine = false;
+        syncSlidersDOM();
+      }
+    }
     document.querySelectorAll('.lens-btn').forEach((b) => {
       const act = b.dataset.lens === lens;
       b.classList.toggle('active', act);
       b.setAttribute('aria-pressed', String(act));
     });
+    buildStaticControls();
     markDirty();
     stepFrame(false);
   };
