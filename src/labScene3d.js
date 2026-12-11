@@ -1295,8 +1295,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         new THREE.MeshBasicMaterial({ color: '#e879f9' })
       );
       const lSign = dL >= 0 ? '+' : '−';
-      const labelX = clamp(Math.min(xMax - 5, m.h + 10), 4, Math.max(12, xMax - 5));
-      const labelY = clamp(mL * labelX + dL + 2.0, 2.2, Math.max(11, m.k + 4));
+      const labelX = clamp(m.h * 0.62, 7, 22);
+      const labelY = clamp(mL * labelX + dL - 2.0, 1.8, Math.max(11, m.k + 2));
       const lLbl = makeSpriteLabel(`y = ${fmtSig(mL)}x ${lSign} ${fmtSig(Math.abs(dL))}`, '#f0abfc', 10.5, 24);
       lLbl.position.set(labelX, labelY, 0.12);
       compGroup.add(lLbl);
@@ -1869,9 +1869,12 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     const rectW = canvasEl.clientWidth || renderer.domElement.width;
     const rectH = canvasEl.clientHeight || renderer.domElement.height;
     const pinsProjected = pinsList.map((p) => {
+      const isPhyPin = p.tags?.length && p.tags.every((t) => t.cat === 'phy');
       const contextHidden =
         inSummary ||
+        (state.lens === 'maths' && isPhyPin) ||
         (p.id === 'cart_c' && !inCart) ||
+        (p.id === 'line_delta' && (!state.showLine || inCart || m.isVertical)) ||
         (p.id === 'delta' && (inCart || !state.wall || m.isVertical)) ||
         (p.id === 'range' && (inCart || m.isVertical)) ||
         (p.id === 'tangent' && m.isVertical);

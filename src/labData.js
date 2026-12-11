@@ -419,6 +419,26 @@ export const EXAM_PINS = [
     },
   },
   {
+    id: 'line_delta',
+    shortZh: '直線判別式 Δ_ℓ',
+    shortEn: 'Line Δ_ℓ',
+    color: '#e879f9',
+    tags: [{ cat: 'core', loZh: '數學判別式 LO 1.5' }],
+    getPos: (m) => [m.h, m.k + 1.5, 0.25],
+    zh: {
+      title: '拋物線與直線聯立判別式 Δ_ℓ',
+      formula: 'Δ_ℓ = (b − m)² − 4a(c − d)  |  聯立消去 y：ax² + (b − m)x + (c − d) = 0',
+      mark: '1M：消去 y 整理成二次方程並求判別式 Δ_ℓ；1A：Δ_ℓ > 0 相交 2 點、Δ_ℓ = 0 剛好相切（1 個二重交點）、Δ_ℓ < 0 相離（無實根／兩個非實根）。',
+      trap: '切勿漏減直線項 m 與 d，直接代入拋物線原本的 b² − 4ac！',
+    },
+    en: {
+      title: 'Parabola × Line Simultaneous Discriminant Δ_ℓ',
+      formula: 'Δ_ℓ = (b − m)² − 4a(c − d)  |  Eliminating y: ax² + (b − m)x + (c − d) = 0',
+      mark: '1M: Form quadratic in x and evaluate Δ_ℓ; 1A: Δ_ℓ > 0 gives 2 intersections, Δ_ℓ = 0 exact tangency (1 repeated root), Δ_ℓ < 0 disjoint (no real / 2 non-real roots).',
+      trap: 'Forgetting to subtract line coefficients m and d before taking the discriminant.',
+    },
+  },
+  {
     id: 'range',
     shortZh: '45° 與互餘角',
     shortEn: '45° & 90°−θ',

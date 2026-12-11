@@ -256,6 +256,7 @@ function buildStaticControls() {
   pStrip.innerHTML = '';
   Object.keys(PRESETS).forEach((key) => {
     if (key === 'lineTan' && state.lens === 'physics') return;
+    if (key !== 'lineTan' && state.lens === 'maths') return;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `preset-btn ${state.preset === key ? 'active' : ''}`;
@@ -306,7 +307,7 @@ function buildStaticControls() {
 
   const tStrip = document.getElementById('toggle-strip');
   tStrip.innerHTML = '';
-  const visibleToggles = state.cartMode
+  const visibleToggles = state.cartMode || state.lens === 'maths'
     ? []
     : state.summaryMode
       ? ['dropSphere']
@@ -636,10 +637,12 @@ function updateHUD(m, sceneDebug) {
   const btnTogMath = document.getElementById('btn-toggle-math');
   const btnResetPos = document.getElementById('btn-reset-hud-pos');
 
+  const isMathsOnly = state.lens === 'maths' && !m.summaryMode;
   sumPanel.classList.toggle('show', Boolean(m.summaryMode));
   hudToggles.style.display = m.summaryMode ? 'none' : '';
-  cardPhy.style.display = m.summaryMode ? 'none' : '';
+  cardPhy.style.display = m.summaryMode || isMathsOnly ? 'none' : '';
   cardMat.style.display = m.summaryMode ? 'none' : '';
+  btnTogPhy.style.display = isMathsOnly ? 'none' : '';
   cardPhy.classList.toggle('compact-cart', Boolean(m.cartMode));
   cardPhy.classList.toggle('user-hidden', !state.showPhyCard);
   cardMat.classList.toggle('user-hidden', !state.showMathCard);
@@ -647,7 +650,8 @@ function updateHUD(m, sceneDebug) {
   btnTogPhy.setAttribute('aria-pressed', String(Boolean(state.showPhyCard)));
   btnTogMath.classList.toggle('active', Boolean(state.showMathCard));
   btnTogMath.setAttribute('aria-pressed', String(Boolean(state.showMathCard)));
-  btnResetPos.style.display = !m.summaryMode && (state.hudPos.physics || state.hudPos.maths) ? '' : 'none';
+  const hasDraggedVisible = isMathsOnly ? Boolean(state.hudPos.maths) : Boolean(state.hudPos.physics || state.hudPos.maths);
+  btnResetPos.style.display = !m.summaryMode && hasDraggedVisible ? '' : 'none';
 
   const tier = sceneDebug?.axisTier || 'mid';
   const scalePill = document.getElementById('scale-bar-pill');
@@ -811,11 +815,13 @@ function updateHUD(m, sceneDebug) {
   document.getElementById('mtab-physics').textContent = m.summaryMode
     ? (state.lang === 'zh' ? '🔭 總覽卡片' : '🔭 Summary')
     : (state.lang === 'zh' ? '⚡ 物理讀數' : '⚡ Physics');
+  document.getElementById('mtab-physics').style.display = isMathsOnly ? 'none' : '';
+  if (isMathsOnly && state.mobHudTab === 'physics') state.mobHudTab = 'maths';
   document.getElementById('mtab-maths').style.display = m.summaryMode ? 'none' : '';
   document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 判別式 Δ' : '📐 Maths Δ';
   document.getElementById('mtab-hide').textContent = state.lang === 'zh' ? '收起面板' : 'Hide HUD';
 
-  document.getElementById('toggle-strip').parentElement.style.display = m.cartMode ? 'none' : '';
+  document.getElementById('toggle-strip').parentElement.style.display = m.cartMode || isMathsOnly ? 'none' : '';
   document.getElementById('cam-strip').style.display = '';
   document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
   document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
@@ -1015,9 +1021,22 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
 ['physics', 'maths', 'fusion'].forEach((lens) => {
   document.getElementById(`btn-lens-${lens}`).onclick = () => {
     state.lens = lens;
-    if (lens === 'maths') state.mobHudTab = 'maths';
-    else if (lens === 'physics') state.mobHudTab = 'physics';
-    if (lens === 'physics') {
+    if (lens === 'maths') {
+      state.mobHudTab = 'maths';
+      if (state.preset !== 'lineTan') {
+        applyPreset('lineTan');
+      } else {
+        state.showLine = true;
+        state.wall = false;
+        state.compareAngles = false;
+        state.compareMoon = false;
+        state.dropSphere = false;
+        state.cartMode = false;
+        state.summaryMode = false;
+      }
+      syncSlidersDOM();
+    } else if (lens === 'physics') {
+      state.mobHudTab = 'physics';
       if (state.preset === 'lineTan') {
         applyPreset('horiz');
       } else if (state.showLine) {
@@ -1032,7 +1051,7 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
     });
     buildStaticControls();
     markDirty();
-    stepFrame(false);
+    stepFrame(true);
   };
 });
 
