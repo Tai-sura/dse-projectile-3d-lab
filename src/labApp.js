@@ -639,6 +639,71 @@ function syncSummarySlidersReadout() {
     : `${farG.toFixed(2)} m s⁻² · R=${fmtSig(farR)}m`;
 }
 
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function formatPinMath(str) {
+  return escapeHtml(str)
+    .replace(/\bKEmin\b/g, 'KE<sub>min</sub>')
+    .replace(/\b([vuas])([xy])₀/g, '$1<sub>$20</sub>')
+    .replace(/\b([vuas])([xy])\b/g, '$1<sub>$2</sub>')
+    .replace(/\bxw\b/g, 'x<sub>w</sub>')
+    .replace(/\bHw\b/g, 'H<sub>w</sub>')
+    .replace(/Δ_w/g, 'Δ<sub>w</sub>')
+    .replace(/Δ_ℓ/g, 'Δ<sub>ℓ</sub>')
+    .replace(/h₀/g, 'h<sub>0</sub>')
+    .replace(/r₁/g, 'r<sub>1</sub>')
+    .replace(/r₂/g, 'r<sub>2</sub>');
+}
+
+function renderPinEyebrow(el, tags) {
+  if (!el) return;
+  el.textContent = (tags || [])
+    .map((t) => {
+      const meta = CURRICULUM_TAGS[t.cat] || CURRICULUM_TAGS.phy;
+      const catLbl = meta[state.lang].replace(/^[^\w\u4e00-\u9fff]+/u, '');
+      return t.loZh ? `${catLbl} · ${t.loZh}` : catLbl;
+    })
+    .join('  |  ');
+}
+
+function renderPinFormula(el, formulaStr) {
+  const parts = String(formulaStr || '')
+    .split(/\s*[|｜]\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  el.innerHTML = `<ul class="pin-formula-list">${parts.map((p) => `<li><span>${formatPinMath(p)}</span></li>`).join('')}</ul>`;
+}
+
+function renderPinMarks(el, markStr) {
+  const chunks = String(markStr || '')
+    .split(/(?=\b(?:1M|1A|2M|2A)[：:])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  el.innerHTML = chunks
+    .map((chunk) => {
+      const m = chunk.match(/^(\d+[MA])[：:]\s*([\s\S]+)$/);
+      if (!m) return `<div class="pin-mark-main">${formatPinMath(chunk)}</div>`;
+      const badge = m[1];
+      const badgeCls = badge.endsWith('M') ? 'pin-badge-m' : 'pin-badge-a';
+      const body = m[2].replace(/[；;。.]\s*$/, '');
+      const subMatch = body.match(/^(.+?)\s*(?:（([\s\S]+)）|\(([\s\S]*(?:DSE|Q\.|=)[\s\S]*)\))$/);
+      const mainTxt = subMatch ? subMatch[1].trim() : body;
+      const subTxt = subMatch ? (subMatch[2] || subMatch[3]).replace(/\s+得\s+/, '：').trim() : '';
+      return `<div class="pin-mark-row"><span class="pin-badge ${badgeCls}">${badge}</span><div><div class="pin-mark-main">${formatPinMath(mainTxt)}</div>${subTxt ? `<div class="pin-mark-sub">${formatPinMath(subTxt)}</div>` : ''}</div></div>`;
+    })
+    .join('');
+}
+
+function renderPinTrap(el, trapStr) {
+  let html = formatPinMath(trapStr);
+  if (/(誤|切忌|勿)/.test(trapStr)) {
+    html = html.replace(/「([^」]+)」/g, '「<del class="trap-del">$1</del>」');
+  }
+  el.innerHTML = html;
+}
+
 function openPin(pinId) {
   state.activePinId = pinId;
   const drawer = document.getElementById('pin-drawer');
@@ -651,13 +716,13 @@ function openPin(pinId) {
   if (!pin) return;
   const txt = I18N[state.lang];
   const info = pin[state.lang];
-  document.getElementById('pin-d-title').textContent = info.title;
-  renderTagPills(document.getElementById('pin-d-tags'), pin.tags);
-  document.getElementById('pin-d-formula').textContent = info.formula;
+  document.getElementById('pin-d-title').innerHTML = formatPinMath(info.title);
+  renderPinEyebrow(document.getElementById('pin-d-tags'), pin.tags);
+  renderPinFormula(document.getElementById('pin-d-formula'), info.formula);
   document.getElementById('pin-d-mark-lbl').textContent = txt.markTag;
-  document.getElementById('pin-d-mark').textContent = info.mark;
+  renderPinMarks(document.getElementById('pin-d-mark'), info.mark);
   document.getElementById('pin-d-trap-lbl').textContent = txt.trapTag;
-  document.getElementById('pin-d-trap').textContent = info.trap;
+  renderPinTrap(document.getElementById('pin-d-trap'), info.trap);
   drawer.classList.add('open');
   Object.entries(pinEls).forEach(([k, el]) => el.classList.toggle('active', k === pinId));
 }

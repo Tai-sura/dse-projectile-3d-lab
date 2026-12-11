@@ -482,29 +482,45 @@
       top: 46px;
       right: 12px;
       bottom: auto;
-      width: min(390px, calc(100% - 24px));
+      width: min(396px, calc(100% - 24px));
       max-height: calc(100% - 58px);
       overflow-y: auto;
-      background: var(--glass-strong);
+      background: rgba(11, 18, 32, 0.94);
       backdrop-filter: blur(16px);
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      border-radius: 16px;
-      padding: 13px 15px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 14px;
+      padding: 11px 14px 12px;
       z-index: 25;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.68);
+      box-shadow: 0 18px 42px rgba(0,0,0,0.72);
       display: none;
     }
     .pin-drawer.open { display: block; }
-    .pin-drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .pin-drawer-title { font-size: 14.5px; font-weight: 800; color: #fde68a; }
-    .pin-close { background: none; border: 0; color: #94a3b8; font-size: 18px; cursor: pointer; }
+    .pin-drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 1px; }
+    .pin-eyebrow { font-size: 11px; font-weight: 500; color: #94a3b8; letter-spacing: 0.02em; line-height: 1.3; }
+    .pin-drawer-title { font-size: 16px; font-weight: 800; color: #fde047; line-height: 1.3; margin: 1px 0 7px; }
+    .pin-drawer-title sub, .pin-formula sub, .pin-mark-list sub, .pin-trap-txt sub { font-size: 0.72em; line-height: 0; vertical-align: -0.22em; }
+    .pin-close { background: none; border: 0; color: #94a3b8; font-size: 17px; line-height: 1; cursor: pointer; padding: 2px; }
+    .pin-close:hover { color: #e2e8f0; }
     .lo-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
     .lo-tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; }
     .lo-tag.core { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
     .lo-tag.phy { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
-    .pin-formula { font-family: 'Noto Serif HK', 'PingFang HK', serif; font-style: italic; font-size: 13px; color: #7dd3fc; background: rgba(56,189,248,0.1); padding: 6px 9px; border-radius: 8px; margin-bottom: 7px; overflow-wrap: anywhere; }
-    .pin-sec-lbl { font-size: 11.5px; font-weight: 800; margin-top: 5px; }
-    .pin-sec-txt { font-size: 12.5px; line-height: 1.42; color: #e2e8f0; margin-top: 2px; }
+    .pin-formula { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.15); border-radius: 10px; padding: 7px 11px; margin-bottom: 8px; overflow-wrap: anywhere; }
+    .pin-formula-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+    .pin-formula-list li { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; line-height: 1.42; color: #cbd5e1; }
+    .pin-formula-list li::before { content: '•'; color: #64748b; font-weight: 700; flex: 0 0 auto; }
+    .pin-sec-lbl { font-size: 12px; font-weight: 800; color: #e2e8f0; margin: 0 0 5px; display: flex; align-items: center; gap: 5px; }
+    .pin-mark-list { display: flex; flex-direction: column; gap: 5px; }
+    .pin-mark-row { display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: start; }
+    .pin-badge { font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; line-height: 1.5; letter-spacing: 0.02em; margin-top: 1px; }
+    .pin-badge-m { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.30); }
+    .pin-badge-a { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(125, 211, 252, 0.28); }
+    .pin-mark-main { font-size: 12.5px; line-height: 1.4; color: #e2e8f0; }
+    .pin-mark-sub { font-size: 11.5px; line-height: 1.38; color: #94a3b8; margin-top: 2px; }
+    .pin-trap-box { margin-top: 8px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.22); border-left: 3px solid #f59e0b; border-radius: 8px; padding: 7px 10px; }
+    .pin-trap-lbl { font-size: 11.5px; font-weight: 800; color: #fbbf24; margin-bottom: 2px; }
+    .pin-trap-txt { font-size: 12px; line-height: 1.42; color: #e2e8f0; }
+    .trap-del { text-decoration: line-through; text-decoration-color: #fb7185; text-decoration-thickness: 1.6px; color: #fecdd3; }
 
     /* BOTTOM CONTROLS DOCK */
     .controls-dock {
@@ -813,15 +829,17 @@
 
       <div class="pin-drawer" id="pin-drawer" role="region" aria-labelledby="pin-d-title">
         <div class="pin-drawer-head">
-          <div class="pin-drawer-title" id="pin-d-title"></div>
+          <div class="pin-eyebrow" id="pin-d-tags"></div>
           <button type="button" class="pin-close" id="pin-d-close" aria-label="關閉考點面板">✕</button>
         </div>
-        <div class="lo-tags" id="pin-d-tags"></div>
+        <div class="pin-drawer-title" id="pin-d-title"></div>
         <div class="pin-formula" id="pin-d-formula"></div>
-        <div class="pin-sec-lbl" id="pin-d-mark-lbl" style="color:#34d399"></div>
-        <div class="pin-sec-txt" id="pin-d-mark"></div>
-        <div class="pin-sec-lbl" id="pin-d-trap-lbl" style="color:#fb7185"></div>
-        <div class="pin-sec-txt" id="pin-d-trap"></div>
+        <div class="pin-sec-lbl" id="pin-d-mark-lbl"></div>
+        <div class="pin-mark-list" id="pin-d-mark"></div>
+        <div class="pin-trap-box">
+          <div class="pin-trap-lbl" id="pin-d-trap-lbl"></div>
+          <div class="pin-trap-txt" id="pin-d-trap"></div>
+        </div>
       </div>
 
       <div class="quiz-overlay" id="quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
