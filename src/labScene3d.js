@@ -1790,11 +1790,11 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       } else if (camState.view === 'landing') {
         camState.target.set(state.wall ? state.wallX : m.stopX, state.wall ? state.wallH * 0.5 : 2.5, 0);
         camState.dist = 28;
-      } else if ((camState.view === 'horizHero' || (state.preset === 'horiz' && camState.view === '3d')) && asp >= 1.15) {
-        camState.target.set(maxSpanX * 0.55, maxSpanY * 0.62, 0);
-        const fitW = (maxSpanX * 1.18) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
-        const fitH = (maxSpanY * 1.65) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
-        camState.dist = clamp(Math.max(fitW, fitH, 28), 24, 340);
+      } else if ((camState.view === 'horizHero' || (state.preset === 'horiz' && camState.view === '3d')) && asp >= 1.0) {
+        camState.target.set(maxSpanX * 0.56, maxSpanY * 0.58, 0);
+        const fitW = (maxSpanX * 1.62) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+        const fitH = (maxSpanY * 2.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
+        camState.dist = clamp(Math.max(fitW, fitH, 36), 28, 340);
       } else if (state.wall && camState.view !== 'custom' && asp >= 1.15) {
         camState.target.set(maxSpanX * 0.68, maxSpanY * 0.72, 0);
         const fitW = (maxSpanX * 1.48) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
