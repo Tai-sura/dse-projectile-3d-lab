@@ -470,9 +470,12 @@
     /* Floating Pin Drawer */
     .pin-drawer {
       position: absolute;
+      top: 46px;
       right: 12px;
-      bottom: 12px;
+      bottom: auto;
       width: min(390px, calc(100% - 24px));
+      max-height: calc(100% - 58px);
+      overflow-y: auto;
       background: var(--glass-strong);
       backdrop-filter: blur(16px);
       border: 1px solid rgba(251, 191, 36, 0.5);
@@ -536,6 +539,9 @@
     .preset-btn.active .btn-idx { background: rgba(251, 191, 36, 0.28); color: #fde68a; }
     .toggle-btn.active { background: rgba(52, 211, 153, 0.16); border-color: var(--emerald); color: #6ee7b7; }
     .toggle-btn.active .btn-idx { background: rgba(52, 211, 153, 0.28); color: #a7f3d0; }
+    .toggle-btn.snap-tan-btn { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.14); color: #fde68a; }
+    .toggle-btn.snap-tan-btn .btn-idx { background: rgba(251, 191, 36, 0.28); color: #fde68a; }
+    .toggle-btn.snap-tan-btn:hover { border-color: var(--gold); background: rgba(251, 191, 36, 0.24); }
     .cam-btn { border-color: rgba(56,189,248,0.28); color: #94a3b8; font-weight: 600; }
     .cam-btn.active { color: #7dd3fc; border-color: var(--cyan); background: rgba(56, 189, 248, 0.16); }
     .cam-btn.active .btn-idx { background: rgba(56, 189, 248, 0.28); color: #bae6fd; }
@@ -662,6 +668,7 @@
       .summary-cards { grid-template-columns: 1fr 1fr; gap: 4px; }
       .sum-d { font-size: 9.5px; line-height: 1.25; }
       .scale-bar-pill { font-size: 10px; padding: 2px 7px; bottom: 6px; left: 6px; }
+      .pin-drawer { top: auto; bottom: 8px; right: 8px; max-height: 46%; }
       .btn-idx { min-width: 13px; height: 13px; font-size: 8.5px; }
     }
 
@@ -694,6 +701,7 @@
       .summary-panel.mob-hide { display: none !important; }
       .summary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
       .scale-bar-pill { display: none; }
+      .pin-drawer { top: auto; bottom: 8px; right: 8px; max-height: 55%; }
     }
   </style>
   <script type="importmap">
@@ -863,7 +871,7 @@
         </div>
         <div class="slider-item" id="item-wall-x" style="display:none">
           <div class="slider-head"><label for="sl-wallX" id="lbl-wallX"></label><b id="num-wallX"></b></div>
-          <input type="range" id="sl-wallX" min="6" max="55" step="0.5" value="24" />
+          <input type="range" id="sl-wallX" min="6" max="85" step="0.5" value="24" />
         </div>
         <div class="slider-item" id="item-wall-h" style="display:none">
           <div class="slider-head"><label for="sl-wallH" id="lbl-wallH"></label><b id="num-wallH"></b></div>
@@ -891,7 +899,6 @@
         <button type="button" class="pill-btn" id="btn-slow"></button>
         <button type="button" class="pill-btn" id="btn-reset"></button>
         <input type="range" id="sl-time" min="0" max="1" step="0.005" value="0.5" aria-label="飛行時間軸 / Flight Timeline" />
-        <button type="button" class="pill-btn quiz" id="btn-snap-tan" style="display:none"></button>
         <span class="t-readout" id="num-time">t = 0.00 s</span>
       </div>
     </footer>

@@ -193,7 +193,6 @@ function buildStaticControls() {
   document.getElementById('lbl-cartVy').textContent = txt.sliders.cartVy;
   document.getElementById('lbl-sum-phase').textContent = txt.sliders.sumPhase;
   document.getElementById('lbl-sum-g').textContent = txt.sliders.sumG;
-  document.getElementById('btn-snap-tan').textContent = txt.snapTanBtn;
 
   // Cannon Cart HUD title (pure info display; interactive controls live in dock rows)
   document.getElementById('lbl-cart-title').textContent = txt.cart.title;
@@ -393,13 +392,39 @@ function buildStaticControls() {
       setIndexedBtn(b, romanNums[idx] || String(idx + 1), txt.toggles[tk]);
       b.setAttribute('aria-pressed', String(Boolean(state[tk])));
       b.onclick = () => {
-        state[tk] = !state[tk];
+        if (tk === 'wall') {
+          state.wall = !state.wall;
+          if (state.wall) {
+            state.wallX = computeDescendingWallX(state);
+            const mW = computeMetrics(state);
+            state.t = Math.min(state.t, mW.tStop);
+          }
+        } else {
+          state[tk] = !state[tk];
+        }
         syncSlidersDOM();
         buildStaticControls();
         stepFrame(true);
       };
       tStrip.appendChild(b);
     });
+    if (!state.summaryMode && !state.cartMode && state.showLine) {
+      const bTan = document.createElement('button');
+      bTan.type = 'button';
+      bTan.id = 'btn-snap-tan';
+      bTan.className = 'toggle-btn snap-tan-btn';
+      setIndexedBtn(bTan, romanNums[visibleToggles.length] || 'iii', txt.snapTanBtn);
+      bTan.onclick = () => {
+        const m = computeMetrics(state);
+        if (m.tangentD !== null) {
+          state.lineD = Math.max(-10, Math.min(35, m.tangentD));
+          syncSlidersDOM();
+          markDirty();
+          stepFrame(true);
+        }
+      };
+      tStrip.appendChild(bTan);
+    }
   }
 
   pinsLayer.innerHTML = '';
@@ -420,8 +445,23 @@ function buildStaticControls() {
   document.getElementById('btn-reset').textContent = txt.controls.reset;
 
   if (state.activePinId) openPin(state.activePinId);
+  else openPin(null);
   if (state.quizOpen) renderQuiz();
   markDirty();
+}
+
+function computeDescendingWallX(st) {
+  const m = computeMetrics({ ...st, wall: true });
+  if (m.isVertical || m.range < 6.5) return 6;
+  const maxBlockX = Math.min(85, Math.max(6, Math.floor((m.range - 0.5) * 2) / 2));
+  if (m.delta !== null && m.delta >= 0 && m.wallRoot2 !== null) {
+    let x = Math.ceil((m.wallRoot2 + 0.2) * 2) / 2;
+    const yAt = m.a * x * x + m.b * x + m.c;
+    if (yAt >= st.wallH - 0.08) x += 0.5;
+    return Math.max(6, Math.min(maxBlockX, x));
+  }
+  const fallback = Math.round(Math.max(m.h + 1, m.range * 0.72) * 2) / 2;
+  return Math.max(6, Math.min(maxBlockX, fallback));
 }
 
 function applyPreset(key, overrideTime = null) {
@@ -452,6 +492,12 @@ function applyPreset(key, overrideTime = null) {
   state.summaryFocus = p.summaryFocus ?? 'auto';
   state.summaryPhase = 0;
   state.summaryFarG = 1.62;
+  if (key === 'peakTrap') {
+    state.showPins = true;
+    state.activePinId = 'peak';
+  } else if (state.activePinId === 'peak') {
+    state.activePinId = null;
+  }
   if (state.cartMode || state.summaryMode) {
     state.speedMult = 0.25;
   } else if (wasSlowMode) {
@@ -515,7 +561,6 @@ function syncSlidersDOM() {
   document.getElementById('item-line-d').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'block' : 'none';
   document.getElementById('item-sum-phase').style.display = state.summaryMode ? 'block' : 'none';
   document.getElementById('item-sum-g').style.display = state.summaryMode ? 'block' : 'none';
-  document.getElementById('btn-snap-tan').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'inline-block' : 'none';
 }
 
 function syncSummarySlidersReadout() {
@@ -894,7 +939,8 @@ function updateHUD(m, sceneDebug) {
   document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 判別式 Δ' : '📐 Maths Δ';
   document.getElementById('mtab-hide').textContent = state.lang === 'zh' ? '收起面板' : 'Hide HUD';
 
-  document.getElementById('toggle-strip').parentElement.style.display = isMathsOnly ? 'none' : '';
+  const tStripEl = document.getElementById('toggle-strip');
+  tStripEl.parentElement.style.display = tStripEl.children.length === 0 ? 'none' : '';
   document.getElementById('cam-strip').style.display = '';
   document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
   document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
@@ -958,6 +1004,7 @@ function layoutPinsDeCollided(pinsProjected) {
     document.getElementById('hud-card-toggles'),
     document.getElementById('card-maths'),
     document.getElementById('card-physics'),
+    document.getElementById('pin-drawer'),
   ]
     .filter((el) => el && getComputedStyle(el).display !== 'none')
     .map((el) => {
@@ -1279,6 +1326,7 @@ const openQuizIdx = (idx) => {
   state.quizIdx = idx;
   const q = MC_QUESTIONS[idx];
   applyPreset(q.setup.preset, q.setup.timeFrac);
+  openPin(null);
   if (q.setup.u !== undefined) state.u = q.setup.u;
   if (q.setup.wallX !== undefined) state.wallX = q.setup.wallX;
   if (q.setup.wallH !== undefined) state.wallH = q.setup.wallH;
@@ -1332,16 +1380,6 @@ document.addEventListener('keydown', (e) => {
     stepFrame(false);
   };
 });
-
-document.getElementById('btn-snap-tan').onclick = () => {
-  const m = computeMetrics(state);
-  if (m.tangentD !== null) {
-    state.lineD = Math.max(-10, Math.min(35, m.tangentD));
-    syncSlidersDOM();
-    markDirty();
-    stepFrame(true);
-  }
-};
 
 const SPEED_CYCLE = [0.5, 0.25, 1.0];
 function updateSpeedBtn() {
