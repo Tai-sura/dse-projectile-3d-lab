@@ -81,6 +81,15 @@ function isCompactViewport() {
   return window.innerWidth <= 640 || window.innerHeight <= 540;
 }
 
+function isSummaryWallBlocked(st) {
+  const vW = 23.5 * Math.SQRT1_2;
+  const rangeW = (2 * vW * vW) / EARTH_G;
+  const aW = -EARTH_G / (2 * vW * vW);
+  const wx = Math.max(6, Math.min(85, Number(st.wallX ?? 44.5)));
+  const wh = Math.max(2, Math.min(22, Number(st.wallH ?? 9.5)));
+  return wx <= rangeW + 0.05 && aW * wx * wx + wx < wh - 0.06;
+}
+
 function applyHudCardPosition(key) {
   const card = HUD_CARDS[key]?.();
   if (!card) return;
@@ -288,8 +297,18 @@ function buildStaticControls() {
           ? { earth: '🌍地球', moon: '🌙月球', cart: '🚗飛車' }
           : { earth: '🌍Earth', moon: '🌙Moon', cart: '🚗Cart' };
       const targetTxt = targetMap[state.moonCamTarget] || targetMap.earth;
-      if (vk === 'landing') btnLabel = state.lang === 'zh' ? `落點特寫 · ${targetTxt}` : `Landing · ${targetTxt}`;
-      else btnLabel = state.lang === 'zh' ? `追蹤砲彈 · ${targetTxt}` : `Follow · ${targetTxt}`;
+      if (vk === 'landing') {
+        const isWallTarget = state.summaryMode && state.moonCamTarget === 'earth' && isSummaryWallBlocked(state);
+        btnLabel = isWallTarget
+          ? state.lang === 'zh'
+            ? `牆位特寫 · ${targetTxt}`
+            : `Wall Focus · ${targetTxt}`
+          : state.lang === 'zh'
+            ? `落點特寫 · ${targetTxt}`
+            : `Landing · ${targetTxt}`;
+      } else {
+        btnLabel = state.lang === 'zh' ? `追蹤砲彈 · ${targetTxt}` : `Follow · ${targetTxt}`;
+      }
     }
     setIndexedBtn(b, camLetters[camSeq++] || '', btnLabel);
     b.setAttribute('aria-pressed', String(state.view === vk));
@@ -1422,6 +1441,9 @@ document.addEventListener('keydown', (e) => {
   document.getElementById(`sl-${k}`).oninput = (e) => {
     state[k] = Number(e.target.value);
     syncSlidersDOM();
+    if ((k === 'wallX' || k === 'wallH') && state.summaryMode && state.view === 'landing') {
+      buildStaticControls();
+    }
     markDirty();
     stepFrame(false);
   };

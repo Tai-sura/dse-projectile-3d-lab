@@ -1511,7 +1511,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
           camState.yaw = 0.42;
           camState.pitch = 0.24;
         } else {
-          camState.target.set(sWallX, Math.max(4.5, sWallH * 0.5), 0);
+          camState.target.set(hitsWall ? sWallX : rangeW, hitsWall ? Math.max(4.5, sWallH * 0.5) : 3.5, 0);
           camState.dist = 28;
           camState.yaw = -0.52;
           camState.pitch = 0.28;
