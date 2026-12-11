@@ -195,35 +195,8 @@ function buildStaticControls() {
   document.getElementById('lbl-sum-g').textContent = txt.sliders.sumG;
   document.getElementById('btn-snap-tan').textContent = txt.snapTanBtn;
 
-  // Cannon Cart HUD controls
+  // Cannon Cart HUD title (pure info display; interactive controls live in dock rows)
   document.getElementById('lbl-cart-title').textContent = txt.cart.title;
-  const a0 = document.getElementById('btn-cart-a0');
-  const apos = document.getElementById('btn-cart-apos');
-  const aneg = document.getElementById('btn-cart-aneg');
-  a0.textContent = txt.cart.acc0;
-  apos.textContent = txt.cart.accPos;
-  aneg.textContent = txt.cart.accNeg;
-  a0.classList.toggle('active', Math.abs(state.cartAccel) < 0.1);
-  apos.classList.toggle('active', state.cartAccel > 0.1);
-  aneg.classList.toggle('active', state.cartAccel < -0.1);
-
-  const fg = document.getElementById('btn-cart-ground');
-  const ft = document.getElementById('btn-cart-trolley');
-  fg.textContent = txt.cart.frameGround;
-  ft.textContent = txt.cart.frameTrolley;
-  fg.classList.toggle('active', state.cartFrame === 'ground');
-  ft.classList.toggle('active', state.cartFrame === 'trolley');
-
-  const bOb = document.getElementById('btn-cart-oblique');
-  const bSt = document.getElementById('btn-cart-strobe');
-  const b345 = document.getElementById('btn-cart-345');
-  const is345 = Math.abs(state.cartVx - 3) < 0.05 && Math.abs(state.cartVy - 4) < 0.05;
-  bOb.textContent = txt.cart.obliqueBtn;
-  bSt.textContent = txt.cart.strobeBtn;
-  b345.textContent = is345 ? txt.cart.btnDse : txt.cart.btn345;
-  bOb.classList.toggle('active', Boolean(state.cartCompareOblique));
-  bSt.classList.toggle('active', Boolean(state.cartStrobe));
-  b345.classList.toggle('active', is345);
 
   // 3-Scale Global Summary Panel Controls & Cards
   document.getElementById('lbl-summary-title').textContent = txt.summary.title;
@@ -284,7 +257,7 @@ function buildStaticControls() {
 
   const cStrip = document.getElementById('cam-strip');
   cStrip.innerHTML = '';
-  const camLetters = ['A', 'B', 'C', 'D', 'E'];
+  const camLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
   let camSeq = 0;
   const appendPinsBtn = () => {
     const bp = document.createElement('button');
@@ -305,7 +278,7 @@ function buildStaticControls() {
   Object.entries(txt.views).forEach(([vk, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `cam-btn ${state.view === vk ? 'active' : ''}`;
+    b.className = `cam-btn ${state.view === vk && (!state.cartMode || state.cartFrame !== 'trolley') ? 'active' : ''}`;
     setIndexedBtn(b, camLetters[camSeq++] || '', label);
     b.setAttribute('aria-pressed', String(state.view === vk));
     b.onclick = () => {
@@ -320,30 +293,114 @@ function buildStaticControls() {
     if (vk === '3d') appendPinsBtn();
   });
 
-  const tStrip = document.getElementById('toggle-strip');
-  tStrip.innerHTML = '';
-  const romanNums = ['i', 'ii', 'iii', 'iv'];
-  const visibleToggles = state.cartMode || state.lens === 'maths'
-    ? []
-    : state.summaryMode
-      ? ['dropSphere']
-      : state.preset === 'horiz'
-        ? ['compareAngles', 'wall', 'dropSphere']
-        : ['compareAngles', 'wall'];
-  visibleToggles.forEach((tk, idx) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `toggle-btn ${!state.cartMode && state[tk] ? 'active' : ''}`;
-    setIndexedBtn(b, romanNums[idx] || String(idx + 1), txt.toggles[tk]);
-    b.setAttribute('aria-pressed', String(!state.cartMode && Boolean(state[tk])));
-    b.onclick = () => {
-      state[tk] = !state[tk];
-      syncSlidersDOM();
+  if (state.cartMode) {
+    const fg = document.createElement('button');
+    fg.type = 'button';
+    fg.id = 'btn-cart-ground';
+    fg.className = `cam-btn ${state.cartFrame === 'ground' ? 'active' : ''}`;
+    setIndexedBtn(fg, camLetters[camSeq++] || '', txt.cart.frameGround);
+    fg.setAttribute('aria-pressed', String(state.cartFrame === 'ground'));
+    fg.onclick = () => {
+      state.cartFrame = 'ground';
+      state.view = '3d';
+      scene3d.setCameraView('cartHero');
       buildStaticControls();
       stepFrame(true);
     };
-    tStrip.appendChild(b);
-  });
+    const ft = document.createElement('button');
+    ft.type = 'button';
+    ft.id = 'btn-cart-trolley';
+    ft.className = `cam-btn ${state.cartFrame === 'trolley' ? 'active' : ''}`;
+    setIndexedBtn(ft, camLetters[camSeq++] || '', txt.cart.frameTrolley);
+    ft.setAttribute('aria-pressed', String(state.cartFrame === 'trolley'));
+    ft.onclick = () => {
+      state.cartFrame = 'trolley';
+      buildStaticControls();
+      stepFrame(true);
+    };
+    cStrip.append(fg, ft);
+  }
+
+  const tStrip = document.getElementById('toggle-strip');
+  tStrip.innerHTML = '';
+  const romanNums = ['i', 'ii', 'iii', 'iv', 'v', 'vi'];
+  if (state.cartMode) {
+    const is345 = Math.abs(state.cartVx - 3) < 0.05 && Math.abs(state.cartVy - 4) < 0.05;
+    const setCartAccel = (acc) => {
+      state.cartAccel = acc;
+      buildStaticControls();
+      stepFrame(true);
+    };
+    const cartControls = [
+      { id: 'btn-cart-a0', label: txt.cart.acc0, active: Math.abs(state.cartAccel) < 0.1, onClick: () => setCartAccel(0) },
+      { id: 'btn-cart-apos', label: txt.cart.accPos, active: state.cartAccel > 0.1, onClick: () => setCartAccel(2) },
+      { id: 'btn-cart-aneg', label: txt.cart.accNeg, active: state.cartAccel < -0.1, onClick: () => setCartAccel(-2) },
+      {
+        id: 'btn-cart-oblique',
+        label: txt.cart.obliqueBtn,
+        active: Boolean(state.cartCompareOblique),
+        onClick: () => {
+          state.cartCompareOblique = !state.cartCompareOblique;
+          buildStaticControls();
+          stepFrame(true);
+        },
+      },
+      {
+        id: 'btn-cart-strobe',
+        label: txt.cart.strobeBtn,
+        active: Boolean(state.cartStrobe),
+        onClick: () => {
+          state.cartStrobe = !state.cartStrobe;
+          buildStaticControls();
+          stepFrame(true);
+        },
+      },
+      {
+        id: 'btn-cart-345',
+        label: is345 ? txt.cart.btnDse : txt.cart.btn345,
+        active: is345,
+        onClick: () => {
+          state.cartVx = is345 ? 2.0 : 3.0;
+          state.cartVy = is345 ? 5.0 : 4.0;
+          syncSlidersDOM();
+          buildStaticControls();
+          stepFrame(true);
+        },
+      },
+    ];
+    cartControls.forEach((cc, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = cc.id;
+      b.className = `toggle-btn ${cc.active ? 'active' : ''}`;
+      setIndexedBtn(b, romanNums[idx] || String(idx + 1), cc.label);
+      b.setAttribute('aria-pressed', String(cc.active));
+      b.onclick = cc.onClick;
+      tStrip.appendChild(b);
+    });
+  } else {
+    const visibleToggles = state.lens === 'maths'
+      ? []
+      : state.summaryMode
+        ? ['dropSphere']
+        : state.preset === 'horiz'
+          ? ['compareAngles', 'wall', 'dropSphere']
+          : ['compareAngles', 'wall'];
+    visibleToggles.forEach((tk, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `toggle-btn ${state[tk] ? 'active' : ''}`;
+      setIndexedBtn(b, romanNums[idx] || String(idx + 1), txt.toggles[tk]);
+      b.setAttribute('aria-pressed', String(Boolean(state[tk])));
+      b.onclick = () => {
+        state[tk] = !state[tk];
+        syncSlidersDOM();
+        buildStaticControls();
+        stepFrame(true);
+      };
+      tStrip.appendChild(b);
+    });
+  }
 
   pinsLayer.innerHTML = '';
   pinEls = {};
@@ -391,7 +448,6 @@ function applyPreset(key, overrideTime = null) {
   state.cartFrame = p.cartFrame ?? 'ground';
   state.cartCompareOblique = p.cartCompareOblique ?? true;
   state.cartStrobe = p.cartStrobe ?? true;
-  if (state.cartMode) state.showPhyCard = true;
   state.summaryMode = Boolean(p.summaryMode);
   state.summaryFocus = p.summaryFocus ?? 'auto';
   state.summaryPhase = 0;
@@ -838,7 +894,7 @@ function updateHUD(m, sceneDebug) {
   document.getElementById('mtab-maths').textContent = state.lang === 'zh' ? '📐 判別式 Δ' : '📐 Maths Δ';
   document.getElementById('mtab-hide').textContent = state.lang === 'zh' ? '收起面板' : 'Hide HUD';
 
-  document.getElementById('toggle-strip').parentElement.style.display = m.cartMode || isMathsOnly ? 'none' : '';
+  document.getElementById('toggle-strip').parentElement.style.display = isMathsOnly ? 'none' : '';
   document.getElementById('cam-strip').style.display = '';
   document.getElementById('card-physics').classList.toggle('mob-hide', state.mobHudTab !== 'physics');
   document.getElementById('card-maths').classList.toggle('mob-hide', state.mobHudTab !== 'maths');
@@ -1168,47 +1224,6 @@ document.getElementById('btn-reset-hud-pos').onclick = () => {
   applyHudCardPosition('physics');
   markDirty();
   stepFrame(false);
-};
-
-// Cannon Cart Accel & Frame Buttons
-const setCartAccel = (acc) => {
-  state.cartAccel = acc;
-  buildStaticControls();
-  stepFrame(true);
-};
-document.getElementById('btn-cart-a0').onclick = () => setCartAccel(0);
-document.getElementById('btn-cart-apos').onclick = () => setCartAccel(2);
-document.getElementById('btn-cart-aneg').onclick = () => setCartAccel(-2);
-
-document.getElementById('btn-cart-ground').onclick = () => {
-  state.cartFrame = 'ground';
-  state.view = '3d';
-  scene3d.setCameraView('cartHero');
-  buildStaticControls();
-  stepFrame(true);
-};
-document.getElementById('btn-cart-trolley').onclick = () => {
-  state.cartFrame = 'trolley';
-  buildStaticControls();
-  stepFrame(true);
-};
-document.getElementById('btn-cart-oblique').onclick = () => {
-  state.cartCompareOblique = !state.cartCompareOblique;
-  buildStaticControls();
-  stepFrame(true);
-};
-document.getElementById('btn-cart-strobe').onclick = () => {
-  state.cartStrobe = !state.cartStrobe;
-  buildStaticControls();
-  stepFrame(true);
-};
-document.getElementById('btn-cart-345').onclick = () => {
-  const is345 = Math.abs(state.cartVx - 3) < 0.05 && Math.abs(state.cartVy - 4) < 0.05;
-  state.cartVx = is345 ? 2.0 : 3.0;
-  state.cartVy = is345 ? 5.0 : 4.0;
-  syncSlidersDOM();
-  buildStaticControls();
-  stepFrame(true);
 };
 
 ['auto', 'near', 'mid', 'far'].forEach((fk) => {

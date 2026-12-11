@@ -645,6 +645,10 @@
       .cart-equiv, .cart-sync, .cart-abc { font-size: 10px; padding: 3px 6px; }
       .pin-chip { font-size: 10px; padding: 2px 6px; }
       .controls-dock { max-height: 36dvh; overflow-y: auto; padding: 4px 8px 2px; gap: 4px; }
+      .row-flex { width: 100%; min-width: 0; }
+      .preset-strip, .cam-strip, .toggle-strip { flex-wrap: nowrap; overflow-x: auto; width: 100%; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      .preset-strip::-webkit-scrollbar, .cam-strip::-webkit-scrollbar, .toggle-strip::-webkit-scrollbar { display: none; }
+      .preset-btn, .toggle-btn, .cam-btn { white-space: nowrap; flex-shrink: 0; font-size: 11px; padding: 3px 7px; gap: 3px; }
       .playback-row { position: sticky; bottom: 0; background: var(--glass-strong); padding: 4px 0 4px; z-index: 6; border-top: 1px solid rgba(148, 163, 184, 0.16); flex-wrap: wrap; row-gap: 4px; column-gap: 5px; }
       .playback-row .pill-btn { font-size: 10.5px; padding: 3px 7px; }
       #sl-time { min-width: 75px; flex: 1 1 90px; }
@@ -678,7 +682,10 @@
       .formula-line { font-size: 11px; margin: 1px 0; }
       .kv-row { font-size: 10.5px; }
       .controls-dock { max-height: 36dvh; overflow-y: auto; padding: 4px 9px 2px; gap: 4px; }
-      .preset-btn, .toggle-btn, .cam-btn { font-size: 11px; padding: 3px 7px; gap: 3px; }
+      .row-flex { width: 100%; min-width: 0; }
+      .preset-strip, .cam-strip, .toggle-strip { flex-wrap: nowrap; overflow-x: auto; width: 100%; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      .preset-strip::-webkit-scrollbar, .cam-strip::-webkit-scrollbar, .toggle-strip::-webkit-scrollbar { display: none; }
+      .preset-btn, .toggle-btn, .cam-btn { white-space: nowrap; flex-shrink: 0; font-size: 11px; padding: 3px 7px; gap: 3px; }
       .btn-idx { min-width: 13px; height: 13px; font-size: 8.5px; }
       .slider-item { padding: 3px 7px; }
       .sliders-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px; }
@@ -758,20 +765,6 @@
             </div>
             <div class="cart-box" id="cart-box">
               <div class="cart-box-title" id="lbl-cart-title"></div>
-              <div class="cart-ctrl-row">
-                <button type="button" class="mini-btn active" id="btn-cart-a0"></button>
-                <button type="button" class="mini-btn" id="btn-cart-apos"></button>
-                <button type="button" class="mini-btn" id="btn-cart-aneg"></button>
-              </div>
-              <div class="cart-ctrl-row">
-                <button type="button" class="mini-btn frame active" id="btn-cart-ground"></button>
-                <button type="button" class="mini-btn frame" id="btn-cart-trolley"></button>
-              </div>
-              <div class="cart-ctrl-row">
-                <button type="button" class="mini-btn active" id="btn-cart-oblique"></button>
-                <button type="button" class="mini-btn active" id="btn-cart-strobe"></button>
-                <button type="button" class="mini-btn frame" id="btn-cart-345"></button>
-              </div>
               <div class="cart-equiv" id="val-cart-equiv"></div>
               <div class="cart-sync" id="val-cart-sync"></div>
               <div class="delta-badge ok" id="val-cart-status" aria-live="polite"></div>
