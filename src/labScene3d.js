@@ -623,7 +623,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
     const wheels = [];
     const wheelGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.052, 20);
-    const spokeGeo = new THREE.BoxGeometry(0.145, 0.018, 0.056);
+    const spokeGeoH = new THREE.BoxGeometry(0.145, 0.018, 0.056);
+    const spokeGeoV = new THREE.BoxGeometry(0.018, 0.145, 0.057);
     const wheelMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.5 });
     const spokeMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
     [
@@ -636,8 +637,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
       wMesh.rotation.x = Math.PI * 0.5;
       wg.add(wMesh);
-      const spMesh = new THREE.Mesh(spokeGeo, spokeMat);
-      wg.add(spMesh);
+      wg.add(new THREE.Mesh(spokeGeoH, spokeMat));
+      wg.add(new THREE.Mesh(spokeGeoV, spokeMat));
       wg.position.set(wx, wy, wz);
       group.add(wg);
       wheels.push(wg);
