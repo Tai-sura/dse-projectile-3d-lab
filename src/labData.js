@@ -62,6 +62,8 @@ export const I18N = {
       lineD: '直線截距 d (m)',
       cartVx: '飛車初速 vx (m s⁻¹)',
       cartVy: '豎直初速 uy (m s⁻¹)',
+      sumPhase: '🔭 尺度變焦',
+      sumG: '🌍→🌙 重力 g',
     },
     cart: {
       title: '🛒 2025 DSE Q.2（m = 0.01 kg · y = 0 對齊發射水平線 P）',
@@ -189,6 +191,8 @@ export const I18N = {
       lineD: 'Line Intercept d (m)',
       cartVx: 'Cart Speed vx (m s⁻¹)',
       cartVy: 'Vertical uy (m s⁻¹)',
+      sumPhase: '🔭 Scale Zoom',
+      sumG: '🌍→🌙 Gravity g',
     },
     cart: {
       title: '🛒 2025 DSE Q.2 (m = 0.01 kg · y = 0 Level of Projection P)',
@@ -285,7 +289,7 @@ export const I18N = {
 export const PRESETS = {
   horiz: { u: 18, theta: 0, h0: 14, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: true, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.68 },
   range45: { u: 28, theta: 45, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: true, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.78 },
-  wallDelta: { u: 23.5, theta: 45, h0: 0, wall: true, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.72 },
+  wallDelta: { u: 23.5, theta: 45, h0: 0, wall: true, wallX: 44.5, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.72 },
   peakTrap: { u: 24, theta: 52, h0: 2, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 'peak' },
   lineTan: { u: 22, theta: 48, h0: 2, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: true, lineM: 0.28, lineD: 4.0, cartMode: false, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.65 },
   cannonCart: { u: Math.hypot(2, 5), theta: (Math.atan2(5, 2) * 180) / Math.PI, h0: 0, wall: false, wallX: 24, wallH: 9.5, compareAngles: false, compareMoon: false, dropSphere: false, showLine: false, lineM: 0.28, lineD: 4.0, cartMode: true, cartVx: 2.0, cartVy: 5.0, cartAccel: 0, cartFrame: 'ground', cartCompareOblique: true, cartStrobe: true, summaryMode: false, pauseFraction: 0.62 },

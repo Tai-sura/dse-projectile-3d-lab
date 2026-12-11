@@ -41,6 +41,7 @@ const state = {
   summaryMode: false,
   summaryFocus: 'auto',
   summaryPhase: 0,
+  summaryFarG: 1.62,
   t: 1.4,
   playing: true,
   speedMult: 0.5,
@@ -190,6 +191,8 @@ function buildStaticControls() {
   document.getElementById('lbl-lineD').textContent = txt.sliders.lineD;
   document.getElementById('lbl-cartVx').textContent = txt.sliders.cartVx;
   document.getElementById('lbl-cartVy').textContent = txt.sliders.cartVy;
+  document.getElementById('lbl-sum-phase').textContent = txt.sliders.sumPhase;
+  document.getElementById('lbl-sum-g').textContent = txt.sliders.sumG;
   document.getElementById('btn-snap-tan').textContent = txt.snapTanBtn;
 
   // Cannon Cart HUD controls
@@ -374,6 +377,7 @@ function applyPreset(key, overrideTime = null) {
   state.summaryMode = Boolean(p.summaryMode);
   state.summaryFocus = p.summaryFocus ?? 'auto';
   state.summaryPhase = 0;
+  state.summaryFarG = 1.62;
   if (state.cartMode || state.summaryMode) {
     state.speedMult = 0.25;
   } else if (wasSlowMode) {
@@ -411,6 +415,8 @@ function syncSlidersDOM() {
   document.getElementById('sl-lineD').value = state.lineD;
   document.getElementById('sl-cartVx').value = state.cartVx;
   document.getElementById('sl-cartVy').value = state.cartVy;
+  document.getElementById('sl-sum-phase').value = state.summaryPhase;
+  document.getElementById('sl-sum-g').value = state.summaryFarG;
 
   document.getElementById('num-u').textContent = `${state.u.toFixed(1)} m s⁻¹`;
   document.getElementById('num-theta').textContent = `${Math.round(state.theta)}°`;
@@ -421,6 +427,7 @@ function syncSlidersDOM() {
   document.getElementById('num-lineD').textContent = `${state.lineD.toFixed(1)} m`;
   document.getElementById('num-cartVx').textContent = `${state.cartVx.toFixed(1)} m s⁻¹`;
   document.getElementById('num-cartVy').textContent = `${state.cartVy.toFixed(1)} m s⁻¹`;
+  syncSummarySlidersReadout();
 
   const hideAllSliders = state.summaryMode;
   document.getElementById('item-u').style.display = hideAllSliders || state.cartMode ? 'none' : 'block';
@@ -432,7 +439,31 @@ function syncSlidersDOM() {
   document.getElementById('item-wall-h').style.display = !hideAllSliders && !state.cartMode && state.wall ? 'block' : 'none';
   document.getElementById('item-line-m').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'block' : 'none';
   document.getElementById('item-line-d').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'block' : 'none';
+  document.getElementById('item-sum-phase').style.display = state.summaryMode ? 'block' : 'none';
+  document.getElementById('item-sum-g').style.display = state.summaryMode ? 'block' : 'none';
   document.getElementById('btn-snap-tan').style.display = !hideAllSliders && !state.cartMode && state.showLine ? 'inline-block' : 'none';
+}
+
+function syncSummarySlidersReadout() {
+  const pct = Math.round((state.summaryPhase ?? 0) * 100);
+  const farG = Math.max(1.62, Math.min(EARTH_G, state.summaryFarG ?? 1.62));
+  const farR = (18 * 18) / farG;
+  const zLbl =
+    state.summaryPhase < 0.25
+      ? state.lang === 'zh'
+        ? `🔍 近景 (${pct}%)`
+        : `🔍 Near (${pct}%)`
+      : state.summaryPhase < 0.72
+        ? state.lang === 'zh'
+          ? `📐 中景 (${pct}%)`
+          : `📐 Mid (${pct}%)`
+        : state.lang === 'zh'
+          ? `🌍 遠景 (${pct}%)`
+          : `🌍 Far (${pct}%)`;
+  document.getElementById('num-sum-phase').textContent = zLbl;
+  document.getElementById('num-sum-g').textContent = isCompactViewport()
+    ? `${farG.toFixed(2)} (${fmtSig(farR)}m)`
+    : `${farG.toFixed(2)} m s⁻² · R=${fmtSig(farR)}m`;
 }
 
 function openPin(pinId) {
@@ -563,6 +594,7 @@ function saveUserSimState() {
     summaryMode: state.summaryMode,
     summaryFocus: state.summaryFocus,
     summaryPhase: state.summaryPhase,
+    summaryFarG: state.summaryFarG,
     lens: state.lens,
     view: state.view,
     t: state.t,
@@ -816,6 +848,21 @@ function updateHUD(m, sceneDebug) {
 
   document.getElementById('sl-time').value = m.tAnimMax > 0 ? Math.max(0, Math.min(1, state.t / m.tAnimMax)) : 0;
   document.getElementById('num-time').textContent = `t = ${Math.min(state.t, m.tAnimMax).toFixed(2)} s`;
+
+  if (m.summaryMode) {
+    document.getElementById('sl-sum-phase').value = state.summaryPhase;
+    document.getElementById('sl-sum-g').value = state.summaryFarG;
+    syncSummarySlidersReadout();
+    const farCard = document.querySelector('#summary-cards .sum-card:last-child');
+    if (farCard) {
+      const ratio = EARTH_G / Math.max(1.62, m.summaryFarG);
+      const isZh = state.lang === 'zh';
+      farCard.querySelector('.sum-k').textContent = isZh ? `🌍 遠看 ${fmtSig(m.summaryFarRange)} m` : `🌍 Far ${fmtSig(m.summaryFarRange)} m`;
+      farCard.querySelector('.sum-d').textContent = isZh
+        ? `g = ${m.summaryFarG.toFixed(2)} m s⁻² · 射程與時間比例 ${fmtSig(ratio)}×`
+        : `g = ${m.summaryFarG.toFixed(2)} m s⁻² · R & T scale ${fmtSig(ratio)}×`;
+    }
+  }
 }
 
 // 2D Pin De-Collision & Card-Rect Avoidance
@@ -1134,11 +1181,40 @@ document.getElementById('btn-cart-345').onclick = () => {
     if (fk === 'auto') {
       state.summaryPhase = 0;
       state.playing = true;
+    } else if (fk === 'near') {
+      state.summaryPhase = 0.0;
+    } else if (fk === 'mid') {
+      state.summaryPhase = 0.54;
+    } else if (fk === 'far') {
+      state.summaryPhase = 1.0;
     }
+    syncSlidersDOM();
     buildStaticControls();
     stepFrame(false);
   };
 });
+
+document.getElementById('sl-sum-phase').oninput = (e) => {
+  state.summaryPhase = Number(e.target.value);
+  state.summaryFocus = 'manual';
+  state.view = '3d';
+  scene3d.setCameraView('3d');
+  syncSlidersDOM();
+  ['auto', 'near', 'mid', 'far'].forEach((fk) => {
+    const b = document.getElementById(`btn-sum-${fk}`);
+    b.classList.remove('active');
+    b.setAttribute('aria-pressed', 'false');
+  });
+  markDirty();
+  stepFrame(true);
+};
+
+document.getElementById('sl-sum-g').oninput = (e) => {
+  state.summaryFarG = Number(e.target.value);
+  syncSlidersDOM();
+  markDirty();
+  stepFrame(true);
+};
 
 const openQuizIdx = (idx) => {
   if (!state.quizOpen) {
@@ -1255,6 +1331,12 @@ window.__labApi = {
       applyPreset(patch.preset, patch.timeFrac ?? null);
     }
     Object.assign(state, patch);
+    if (patch.summaryFocus && patch.summaryPhase === undefined) {
+      if (patch.summaryFocus === 'near') state.summaryPhase = 0.0;
+      else if (patch.summaryFocus === 'midOblique') state.summaryPhase = 0.38;
+      else if (patch.summaryFocus === 'mid') state.summaryPhase = 0.54;
+      else if (patch.summaryFocus === 'far') state.summaryPhase = 1.0;
+    }
     if (patch.view) scene3d.setCameraView(patch.view);
     if (patch.orbitYaw !== undefined || patch.orbitPitch !== undefined) {
       scene3d.setCustomOrbit(patch.orbitYaw ?? -0.32, patch.orbitPitch ?? 0.21);

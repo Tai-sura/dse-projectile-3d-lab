@@ -46,6 +46,7 @@ export function computeMetrics(params) {
     cartVy = 5.0,
     cartAccel = 0,
     summaryMode = false,
+    summaryFarG = MOON_G,
     t,
   } = params;
   const g = EARTH_G; // Unified HKDSE Earth gravity = 9.81 m s^-2
@@ -167,11 +168,11 @@ export function computeMetrics(params) {
       const tWall = wallX / vx0;
 
       if (wallX <= range + 0.05) {
-        if (Math.abs(yAtWall - wallH) <= 0.18) {
+        if (Math.abs(yAtWall - wallH) <= 0.06) {
           wallStatus = 'grazing';
           clearedWall = true;
           hitWall = false;
-        } else if (yAtWall > wallH + 0.18) {
+        } else if (yAtWall > wallH + 0.06) {
           wallStatus = 'cleared';
           clearedWall = true;
           hitWall = false;
@@ -261,7 +262,11 @@ export function computeMetrics(params) {
     moonVy = effU - MOON_G * tMoon;
   }
 
-  const tAnimMax = summaryMode ? 15.71 : !cartMode && compareMoon ? Math.max(tStop, moonTFlight) : tStop;
+  const farG = clamp(Number(summaryFarG ?? MOON_G), MOON_G, EARTH_G);
+  const vSumFar = 18 * Math.SQRT1_2;
+  const tSumFar = (2 * vSumFar) / farG;
+  const summaryFarRange = vSumFar * tSumFar;
+  const tAnimMax = summaryMode ? tSumFar : !cartMode && compareMoon ? Math.max(tStop, moonTFlight) : tStop;
   const moonSpeed = Math.hypot(vx0, moonVy);
 
   return {
@@ -273,6 +278,8 @@ export function computeMetrics(params) {
     isVertical,
     cartMode: Boolean(cartMode),
     summaryMode: Boolean(summaryMode),
+    summaryFarG: farG,
+    summaryFarRange,
     cart: cartInfo,
     vx0,
     vy0,
@@ -779,6 +786,9 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
   summaryGroup.add(sumNearGrp, sumMidGrp, sumFarGrp);
   const sumMidMats = [];
   const sumFarMats = [];
+  const sumFarDynGrp = new THREE.Group();
+  const sumFarDynMats = [];
+  let lastSummaryFarG = -1;
 
   let sumTrolley = null;
   let sumCartBead = null;
@@ -962,11 +972,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     lblWall.position.set(29.5, 17.5, 0.3);
     sumMidGrp.add(lblWall);
 
-    // 4. Far (0 - 200 m): Moon Gravity (u=18, theta=45, g=1.62)
-    const vM = 18 * Math.SQRT1_2;
-    const tMoon = (2 * vM) / MOON_G;
-    const mCurve = new ExactProjectileCurve(vM, vM, 0, MOON_G, tMoon, -0.4, 1, 0);
-    sumFarGrp.add(new THREE.Mesh(new THREE.TubeGeometry(mCurve, 120, 0.26, 8, false), trackFadeMat(sumFarMats, new THREE.MeshBasicMaterial({ color: '#60d5ff' }), 1.0)));
+    // 4. Far (0 - 200 m): Dynamic Far Gravity (Moon 1.62 -> Earth 9.81)
+    sumFarGrp.add(sumFarDynGrp);
     sumMoonBall = new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 20), trackFadeMat(sumFarMats, new THREE.MeshBasicMaterial({ color: '#dbeafe' }), 1.0));
     sumFarGrp.add(sumMoonBall);
     sumMoonHalo = new THREE.Sprite(
@@ -974,15 +981,30 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     );
     sumMoonHalo.scale.set(5.2, 5.2, 1);
     sumFarGrp.add(sumMoonHalo);
-    const mRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.24, 10, 32), trackFadeMat(sumFarMats, new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 1.0));
+  }
+
+  function rebuildSummaryFarCurve(farG) {
+    if (Math.abs(farG - lastSummaryFarG) < 1e-4) return;
+    lastSummaryFarG = farG;
+    disposeGroupChildren(sumFarDynGrp);
+    sumFarDynMats.length = 0;
+
+    const vM = 18 * Math.SQRT1_2;
+    const tMoon = (2 * vM) / farG;
+    const farRange = vM * tMoon;
+    const farPeak = (vM * vM) / (2 * farG);
+    const mCurve = new ExactProjectileCurve(vM, vM, 0, farG, tMoon, -0.4, 1, 0);
+    sumFarDynGrp.add(new THREE.Mesh(new THREE.TubeGeometry(mCurve, 120, 0.26, 8, false), trackFadeMat(sumFarDynMats, new THREE.MeshBasicMaterial({ color: '#60d5ff' }), 1.0)));
+    const mRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.24, 10, 32), trackFadeMat(sumFarDynMats, new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 1.0));
     mRing.rotation.x = Math.PI * 0.5;
-    mRing.position.set(vM * tMoon, 0.06, -0.4);
-    sumFarGrp.add(mRing);
-    const lblMoon = makeSpriteLabel('🌙 月球 R=200m (6.06×)', '#7dd3fc', 26.0, 26, true);
+    mRing.position.set(farRange, 0.06, -0.4);
+    sumFarDynGrp.add(mRing);
+    const icon = farG < 2.2 ? '🌙 月球' : farG > 9.0 ? '🌍 地球' : '🪐 遠景';
+    const lblMoon = makeSpriteLabel(`${icon} g=${farG.toFixed(2)} · R=${fmtSig(farRange)}m`, '#7dd3fc', 26.0, 24, true);
     lblMoon.material.userData.baseOpacity = 1.0;
-    sumFarMats.push(lblMoon.material);
-    lblMoon.position.set(126, 56.0, 0.2);
-    sumFarGrp.add(lblMoon);
+    sumFarDynMats.push(lblMoon.material);
+    lblMoon.position.set(Math.max(42, farRange * 0.42), Math.max(11, farPeak * 0.36), 6.0);
+    sumFarDynGrp.add(lblMoon);
   }
 
   // Realistic 3D Planetary Lighting & Earth/Moon
@@ -1124,9 +1146,10 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     }
 
     const tubeR = state.compareMoon ? 0.24 : 0.16;
+    const visTSpan = m.hitWallAtWall ? Math.max(0.05, Math.max(0.2, state.wallX - 0.65) / Math.max(1e-4, m.vx0)) : m.tStop;
     const exactCurve = m.isVertical
       ? new THREE.LineCurve3(new THREE.Vector3(0, m.h0, 0), new THREE.Vector3(0, Math.max(m.h0 + 0.2, m.k), 0))
-      : new ExactProjectileCurve(m.vx0, m.vy0, m.h0, EARTH_G, m.tStop, 0);
+      : new ExactProjectileCurve(m.vx0, m.vy0, m.h0, EARTH_G, visTSpan, 0);
 
     ghostTrailMesh = new THREE.Mesh(
       new THREE.TubeGeometry(exactCurve, MAX_SEG, tubeR * 0.52, 6, false),
@@ -1336,7 +1359,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     const kNear = { tx: 0.95, ty: 0.86, dist: 4.65, yaw: 0.42, pitch: 0.24 };
     const kMidOblique = { tx: 22.0, ty: 10.5, dist: 56.0, yaw: -0.78, pitch: 0.24 };
     const kMid = { tx: 28.0, ty: 14.0, dist: 64.0, yaw: 0.03, pitch: 0.17 };
-    const kFar = { tx: 78.0, ty: 35.0, dist: 180.0, yaw: -0.78, pitch: 0.21 };
+    const kFar = { tx: 78.0, ty: 49.0, dist: 196.0, yaw: -0.78, pitch: 0.21 };
 
     if (focus === 'near') return kNear;
     if (focus === 'midOblique') return kMidOblique;
@@ -1414,13 +1437,15 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       const vW = 23.5 * Math.SQRT1_2;
       const tW = Math.min(sumT % 4.2, (2 * vW) / EARTH_G);
       if (sumWallBall) sumWallBall.position.set(vW * tW, Math.max(0, vW * tW - 0.5 * EARTH_G * tW * tW), 0);
+      const farG = clamp(Number(state.summaryFarG ?? MOON_G), MOON_G, EARTH_G);
+      rebuildSummaryFarCurve(farG);
       const vM = 18 * Math.SQRT1_2;
-      const tM = clamp(sumT, 0, (2 * vM) / MOON_G);
-      if (sumMoonBall) sumMoonBall.position.set(vM * tM, Math.max(0, vM * tM - 0.5 * MOON_G * tM * tM), -0.4);
+      const tM = clamp(sumT, 0, (2 * vM) / farG);
+      if (sumMoonBall) sumMoonBall.position.set(vM * tM, Math.max(0, vM * tM - 0.5 * farG * tM * tM), -0.4);
       if (sumMoonHalo && sumMoonBall) sumMoonHalo.position.copy(sumMoonBall.position);
 
-      earthObj.group.position.set(26, 33, -12);
-      moonObj.group.position.set(110, 44, -18);
+      earthObj.group.position.set(26, 26, -12);
+      moonObj.group.position.set(112, 30, -18);
       earthObj.surface.rotation.y = 0.5 + state.t * 0.10;
       earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
       moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
@@ -1626,8 +1651,12 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       }
     } else {
       currentStrobeCount = 0;
-      // Standard Projectile Mode
-      const frac = clamp01(m.cur.t / Math.max(0.05, m.tStop));
+      // Standard Projectile Mode (flush ball contact at front face of wall without piercing)
+      const visTMax = m.hitWallAtWall ? Math.max(0.05, Math.max(0.2, state.wallX - 0.65) / Math.max(1e-4, m.vx0)) : m.tStop;
+      const visT = Math.min(m.cur.t, visTMax);
+      const visX = m.isVertical ? 0 : m.vx0 * visT;
+      const visY = Math.max(0, m.h0 + m.vy0 * visT - 0.5 * EARTH_G * visT * visT);
+      const frac = clamp01(visT / Math.max(0.05, visTMax));
       if (trajCoreMesh && trajHaloMesh) {
         const idxTotalCore = trajCoreMesh.geometry.index ? trajCoreMesh.geometry.index.count : trajCoreMesh.geometry.attributes.position.count;
         const idxTotalHalo = trajHaloMesh.geometry.index ? trajHaloMesh.geometry.index.count : trajHaloMesh.geometry.attributes.position.count;
@@ -1671,8 +1700,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         }
       }
 
-      ballMesh.position.set(m.cur.x, m.cur.y, 0);
-      ballHalo.position.set(m.cur.x, m.cur.y, 0);
+      ballMesh.position.set(visX, visY, 0);
+      ballHalo.position.set(visX, visY, 0);
       const ballSc = state.compareMoon ? 1.85 : 1.0;
       ballMesh.scale.setScalar(ballSc);
       ballHalo.scale.set(3.8 * ballSc, 3.8 * ballSc, 1);
@@ -1694,7 +1723,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
       if (showPhys) {
         const vScale = state.compareMoon ? 0.34 : 0.22;
-        const origin = new THREE.Vector3(m.cur.x, m.cur.y, 0.12);
+        const origin = new THREE.Vector3(visX, visY, 0.12);
         arrowVx.visible = m.cur.vx > 0.2;
         if (arrowVx.visible) {
           arrowVx.position.copy(origin);
@@ -1720,9 +1749,9 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
       if (wallGroup.visible) {
         wallBox.scale.set(1, state.wallH, 1);
-        wallBox.position.set(state.wallX, state.wallH * 0.5, 0);
+        wallBox.position.set(state.wallX + 0.425, state.wallH * 0.5, 0);
         wallEdges.scale.set(1, state.wallH, 1);
-        wallEdges.position.set(state.wallX, state.wallH * 0.5, 0);
+        wallEdges.position.set(state.wallX + 0.425, state.wallH * 0.5, 0);
 
         const wallColor =
           m.wallStatus === 'beyond_range'
@@ -1766,6 +1795,11 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         const fitW = (maxSpanX * 1.18) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
         const fitH = (maxSpanY * 1.65) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
         camState.dist = clamp(Math.max(fitW, fitH, 28), 24, 340);
+      } else if (state.wall && camState.view !== 'custom' && asp >= 1.15) {
+        camState.target.set(maxSpanX * 0.68, maxSpanY * 0.72, 0);
+        const fitW = (maxSpanX * 1.48) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
+        const fitH = (maxSpanY * 1.95) / (2 * Math.tan(THREE.MathUtils.degToRad(21)));
+        camState.dist = clamp(Math.max(fitW, fitH, 28), 24, 340);
       } else if (camState.view !== 'custom') {
         camState.target.set(maxSpanX * 0.48, maxSpanY * 0.54, 0);
         const fitW = (maxSpanX * 1.15) / (2 * Math.tan(THREE.MathUtils.degToRad(21)) * asp);
@@ -1795,6 +1829,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       sumFarGrp.visible = farFade > 0.02;
       planetsGroup.visible = farFade > 0.02;
       sumFarMats.forEach((mt) => { mt.opacity = (mt.userData.baseOpacity ?? 1) * farFade; });
+      sumFarDynMats.forEach((mt) => { mt.opacity = (mt.userData.baseOpacity ?? 1) * farFade; });
     }
 
     const scaleTier = inSummary
@@ -1869,6 +1904,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
   function getSceneDebug() {
     const liveDist = camState.curPos.distanceTo(camState.curLook);
+    const curFarG = clamp(Number(lastSummaryFarG > 0 ? lastSummaryFarG : MOON_G), MOON_G, EARTH_G);
+    const curFarV = 18 * Math.SQRT1_2;
     return {
       axisTier: builtAxisTier,
       camDist: liveDist,
@@ -1879,6 +1916,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       obliqueVisible: cartGroup.visible && obliqueGroup.visible,
       summaryVisible: summaryGroup.visible,
       summaryWallX: 35,
+      summaryFarG: curFarG,
+      summaryFarRange: (2 * curFarV * curFarV) / curFarG,
       sumTrolleyX: sumTrolley ? sumTrolley.group.position.x : 0,
       axesVisible: axesGroup.visible,
     };

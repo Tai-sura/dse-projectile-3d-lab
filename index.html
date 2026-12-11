@@ -246,8 +246,8 @@
       touch-action: none;
     }
     .hud-card.is-dragging .hud-title { cursor: grabbing; }
-    .hud-title-left { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-    .hud-title-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .hud-title-left { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+    .hud-title-right { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: 11px; }
     .hud-grip {
       font-size: 11px;
       letter-spacing: -1px;
@@ -271,7 +271,7 @@
       cursor: pointer;
     }
     .hud-close-btn:hover { color: #f8fafc; border-color: var(--rose); background: rgba(251, 113, 133, 0.22); }
-    .hud-card.physics .hud-title { color: var(--gold); font-size: 13px; }
+    .hud-card.physics .hud-title { color: var(--gold); font-size: 12px; }
     .hud-card.maths .hud-title { color: var(--cyan); font-size: 11.5px; }
     .formula-line {
       font-family: 'Noto Serif HK', 'PingFang HK', serif;
@@ -624,13 +624,14 @@
       .mini-btn { font-size: 10px; padding: 2px 6px; }
       .cart-equiv, .cart-sync, .cart-abc { font-size: 10px; padding: 3px 6px; }
       .pin-chip { font-size: 10px; padding: 2px 6px; }
-      .controls-dock { max-height: 30dvh; overflow-y: auto; padding: 5px 8px 2px; gap: 4px; }
+      .controls-dock { max-height: 36dvh; overflow-y: auto; padding: 4px 8px 2px; gap: 4px; }
       .playback-row { position: sticky; bottom: 0; background: var(--glass-strong); padding: 4px 0 4px; z-index: 6; border-top: 1px solid rgba(148, 163, 184, 0.16); flex-wrap: wrap; row-gap: 4px; column-gap: 5px; }
       .playback-row .pill-btn { font-size: 10.5px; padding: 3px 7px; }
       #sl-time { min-width: 75px; flex: 1 1 90px; }
       .t-readout { min-width: auto; font-size: 10.5px; }
       .sliders-grid { grid-template-columns: 1fr 1fr; gap: 5px; }
-      .slider-item { padding: 3px 7px; }
+      .slider-item { padding: 2px 6px; }
+      .slider-head { font-size: 9.5px; gap: 3px; white-space: nowrap; }
       .quiz-opts { grid-template-columns: 1fr; }
       .summary-panel { max-height: 22dvh; overflow-y: auto; padding: 5px 8px; }
       .summary-panel.mob-hide { display: none !important; }
@@ -858,6 +859,14 @@
         <div class="slider-item" id="item-line-d" style="display:none">
           <div class="slider-head"><label for="sl-lineD" id="lbl-lineD"></label><b id="num-lineD"></b></div>
           <input type="range" id="sl-lineD" min="-10" max="35" step="0.1" value="4.0" />
+        </div>
+        <div class="slider-item" id="item-sum-phase" style="display:none">
+          <div class="slider-head"><label for="sl-sum-phase" id="lbl-sum-phase"></label><b id="num-sum-phase"></b></div>
+          <input type="range" id="sl-sum-phase" min="0" max="1" step="0.005" value="0" />
+        </div>
+        <div class="slider-item" id="item-sum-g" style="display:none">
+          <div class="slider-head"><label for="sl-sum-g" id="lbl-sum-g"></label><b id="num-sum-g"></b></div>
+          <input type="range" id="sl-sum-g" min="1.62" max="9.81" step="0.01" value="1.62" />
         </div>
       </div>
       <div class="playback-row">
