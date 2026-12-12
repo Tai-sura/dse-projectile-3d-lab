@@ -613,9 +613,12 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
     const lblG = makeDynamicVecLabel('#fda4af', 'rgba(244, 63, 94, 0.65)');
     group.add(arrowVx, arrowVy, arrowVnet, arrowG, arcLine, lblVx.sp, lblVy.sp, lblVnet.sp, lblTheta.sp, lblG.sp);
     scene.add(group);
+    const rig = { group, lblG, lastOriginZ: 0 };
 
-    function update(origin, vx, vy, gVal, opts) {
+    rig.update = function update(origin, vx, vy, gVal, opts) {
       const { vScale, gLen, headLen, headW, uS, minV } = opts;
+      const showLabels = opts.showLabels !== false;
+      rig.lastOriginZ = origin.z;
       group.visible = true;
       const speed = Math.hypot(vx, vy);
       const phiRad = Math.atan2(vy, vx);
@@ -666,26 +669,26 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       }
 
       const shallowAngle = Math.abs(phiDeg) < 22;
-      lblVx.sp.visible = hasVx;
-      if (hasVx) {
+      lblVx.sp.visible = showLabels && hasVx;
+      if (lblVx.sp.visible) {
         const vxTxt = hasVy ? `vₓ = ${fmtSig(vx)}` : `vₓ = v = ${fmtSig(vx)}`;
         lblVx.set(vxTxt, uS);
         const yOff = hasVy ? (vy < 0 ? uS * (shallowAngle ? 0.68 : 0.46) : -uS * (shallowAngle ? 0.68 : 0.46)) : uS * 0.42;
         lblVx.sp.position.set(origin.x + lenVx + uS * 1.38, origin.y + yOff, origin.z + 0.04);
       }
 
-      lblVy.sp.visible = hasVy || hasVx;
-      if (hasVy) {
+      lblVy.sp.visible = showLabels && (hasVy || hasVx);
+      if (hasVy && showLabels) {
         lblVy.set(`vᵧ = ${vy < 0 ? '−' : ''}${fmtSig(Math.abs(vy))}`, uS);
         const yVy = vy >= 0 ? Math.max(uS * 0.85, lenVy * 0.72) : -Math.max(uS * 0.85, lenVy * 0.72);
         lblVy.sp.position.set(origin.x - uS * 1.75, origin.y + yVy, origin.z + 0.04);
-      } else if (hasVx) {
+      } else if (hasVx && showLabels) {
         lblVy.set('vᵧ = 0', uS);
         lblVy.sp.position.set(origin.x, origin.y + uS * 0.92, origin.z + 0.04);
       }
 
-      lblVnet.sp.visible = showAngle;
-      if (showAngle) {
+      lblVnet.sp.visible = showLabels && showAngle;
+      if (lblVnet.sp.visible) {
         lblVnet.set(`v = ${fmtSig(speed)}`, uS);
         const cx = Math.cos(phiRad);
         const sy = Math.sin(phiRad);
@@ -694,8 +697,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         lblVnet.sp.position.set(origin.x + cx * vxDist, origin.y + vySpread, origin.z + 0.04);
       }
 
-      lblTheta.sp.visible = showAngle;
-      if (showAngle) {
+      lblTheta.sp.visible = showLabels && showAngle;
+      if (lblTheta.sp.visible) {
         lblTheta.set(`θ = ${Math.round(Math.abs(phiDeg))}°`, uS);
         if (shallowAngle) {
           lblTheta.sp.position.set(origin.x + uS * 1.15, origin.y + (phiRad >= 0 ? uS * 0.95 : -uS * 0.95), origin.z + 0.04);
@@ -706,12 +709,14 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         }
       }
 
-      lblG.sp.visible = true;
-      lblG.set(`g = ${gVal.toFixed(2)}`, uS);
-      lblG.sp.position.set(origin.x, origin.y - gLen - uS * 0.68, origin.z + 0.04);
-    }
+      lblG.sp.visible = showLabels;
+      if (showLabels) {
+        lblG.set(`g = ${gVal.toFixed(2)}`, uS);
+        lblG.sp.position.set(origin.x, origin.y - gLen - uS * 0.68, origin.z + 0.04);
+      }
+    };
 
-    function getLabels() {
+    rig.getLabels = function getLabels() {
       return {
         vx: lblVx.sp.visible ? lblVx.lastTxt : '',
         vy: lblVy.sp.visible ? lblVy.lastTxt : '',
@@ -719,13 +724,15 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
         theta: lblTheta.sp.visible ? lblTheta.lastTxt : '',
         g: lblG.sp.visible ? lblG.lastTxt : '',
       };
-    }
+    };
 
-    return { group, lblG, update, getLabels };
+    return rig;
   }
 
   const mainVecRig = createVectorRig();
+  const auxVecRig = createVectorRig();
   const moonVecRig = createVectorRig();
+  const dropVecRig = createVectorRig();
 
   // Wall + Landing Target
   const wallGroup = new THREE.Group();
@@ -1559,7 +1566,9 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
     axesGroup.visible = true;
     mainVecRig.group.visible = false;
+    auxVecRig.group.visible = false;
     moonVecRig.group.visible = false;
+    dropVecRig.group.visible = false;
     compGroup.visible = !inCart && !inSummary;
     cartGroup.visible = inCart;
     summaryGroup.visible = inSummary;
@@ -1661,7 +1670,8 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       if (sumMoonHalo && sumMoonBall) sumMoonHalo.position.copy(sumMoonBall.position);
 
       earthObj.group.position.set(26, 26, -12);
-      moonObj.group.position.set(112, 30, -18);
+      moonObj.group.position.set(132, 26, -20);
+      moonTitle.position.set(0, -18.5, 0);
       earthObj.surface.rotation.y = 0.5 + state.t * 0.10;
       earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
       moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
@@ -1838,6 +1848,17 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
           uS: 0.145,
           minV: 0.1,
         });
+        if (state.cartCompareOblique) {
+          auxVecRig.update(new THREE.Vector3(bx, by, Z_OBLIQUE - 0.03), m.cur.vx, m.cur.vy, EARTH_G, {
+            vScale: 0.09,
+            gLen: 0.28,
+            headLen: 0.065,
+            headW: 0.038,
+            uS: 0.145,
+            minV: 0.1,
+            showLabels: false,
+          });
+        }
       }
 
       // Dual Reference Frame Camera (1:1 real metres)
@@ -1898,6 +1919,7 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
           clamp(m.moonK * 1.15, 48, 86),
           -34
         );
+        moonTitle.position.set(0, 18.5, 0);
         earthObj.surface.rotation.y = 0.5 + state.t * 0.10;
         earthObj.clouds.rotation.y = 0.7 + state.t * 0.14;
         moonObj.surface.rotation.y = 1.2 + state.t * 0.05;
@@ -1962,6 +1984,17 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
             uS: 1.85,
             minV: 0.35,
           });
+          if (state.dropSphere && !m.isVertical) {
+            const dropY = Math.max(0, state.h0 - 0.5 * EARTH_G * m.cur.t * m.cur.t);
+            dropVecRig.update(new THREE.Vector3(0, dropY, -0.1), 0, -EARTH_G * m.cur.t, EARTH_G, {
+              vScale: 0.24,
+              gLen: 3.4,
+              headLen: 0.72,
+              headW: 0.42,
+              uS: 1.75,
+              minV: 0.35,
+            });
+          }
         }
       }
 
@@ -2062,18 +2095,16 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
 
       if (state.showVectors) {
         const sumT = Math.max(0, state.t);
-        const focusCart =
+        const focusCartOnly =
           (camState.view === 'landing' || camState.view === 'follow')
             ? state.moonCamTarget === 'cart'
             : refDist < 16;
-        const focusMoon =
-          trackingMoon ||
-          (!(camState.view === 'landing' || camState.view === 'follow') && refDist >= 110);
-        if (focusCart) {
+
+        if (focusCartOnly) {
           const tC = Math.min(sumT % 1.6, (2 * 5.0) / EARTH_G);
           const cbx = 2.0 * tC;
           const cby = Math.max(0, 5.0 * tC - 0.5 * EARTH_G * tC * tC);
-          mainVecRig.update(new THREE.Vector3(cbx, cby, 0.04), 2.0, 5.0 - EARTH_G * tC, EARTH_G, {
+          mainVecRig.update(new THREE.Vector3(cbx, cby, Z_CART_SPLIT + 0.03), 2.0, 5.0 - EARTH_G * tC, EARTH_G, {
             vScale: 0.09,
             gLen: 0.28,
             headLen: 0.065,
@@ -2081,42 +2112,84 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
             uS: 0.145,
             minV: 0.1,
           });
-        } else if (focusMoon) {
-          const farG = clamp(Number(state.summaryFarG ?? MOON_G), MOON_G, EARTH_G);
-          const vM = 18 * Math.SQRT1_2;
-          const tFlightM = (2 * vM) / farG;
-          const tM = clamp(sumT, 0, tFlightM);
-          const mx = vM * tM;
-          const my = Math.max(0, vM * tM - 0.5 * farG * tM * tM);
-          const zoomF = clamp(liveDist / 135, 0.45, 1.15);
-          const gRatio = (farG - MOON_G) / (EARTH_G - MOON_G);
-          mainVecRig.update(new THREE.Vector3(mx, my, -0.25), vM, vM - farG * tM, farG, {
-            vScale: 0.44 * zoomF,
-            gLen: (3.2 + gRatio * 6.3) * zoomF,
-            headLen: 1.45 * zoomF,
-            headW: 0.82 * zoomF,
-            uS: 4.2 * zoomF,
-            minV: 0.35,
+          auxVecRig.update(new THREE.Vector3(cbx, cby, Z_OBLIQUE - 0.03), 2.0, 5.0 - EARTH_G * tC, EARTH_G, {
+            vScale: 0.09,
+            gLen: 0.28,
+            headLen: 0.065,
+            headW: 0.038,
+            uS: 0.145,
+            minV: 0.1,
+            showLabels: false,
           });
         } else {
-          const vW = 23.5 * Math.SQRT1_2;
-          const tFlightW = (2 * vW) / EARTH_G;
-          const rangeW = vW * tFlightW;
-          const aW = -EARTH_G / (2 * vW * vW);
-          const sWallX = clamp(Number(state.wallX ?? 44.5), 6, 85);
-          const sWallH = clamp(Number(state.wallH ?? 9.5), 2, 22);
-          const yAtWall = aW * sWallX * sWallX + sWallX;
-          const hitsWall = sWallX <= rangeW + 0.05 && yAtWall < sWallH - 0.06;
-          const tStopW = hitsWall ? clamp(sWallX / vW, 0, tFlightW) : tFlightW;
-          const tW = Math.min(sumT % 4.2, tStopW);
-          mainVecRig.update(new THREE.Vector3(vW * tW, Math.max(0, vW * tW - 0.5 * EARTH_G * tW * tW), 0.14), vW, vW - EARTH_G * tW, EARTH_G, {
-            vScale: 0.24,
-            gLen: 3.6,
-            headLen: 0.72,
-            headW: 0.42,
-            uS: 1.85,
-            minV: 0.35,
-          });
+          if (midFade > 0.15) {
+            const midInFar = farFade > 0.15;
+            const mScale = midInFar ? 2.05 : 1.85;
+            const mVScale = 0.24;
+            const mGLen = 3.6;
+            const mHLen = 0.72;
+            const mHW = 0.42;
+
+            const vW = 23.5 * Math.SQRT1_2;
+            const tFlightW = (2 * vW) / EARTH_G;
+            const rangeW = vW * tFlightW;
+            const aW = -EARTH_G / (2 * vW * vW);
+            const sWallX = clamp(Number(state.wallX ?? 44.5), 6, 85);
+            const sWallH = clamp(Number(state.wallH ?? 9.5), 2, 22);
+            const yAtWall = aW * sWallX * sWallX + sWallX;
+            const hitsWall = sWallX <= rangeW + 0.05 && yAtWall < sWallH - 0.06;
+            const tStopW = hitsWall ? clamp(sWallX / vW, 0, tFlightW) : tFlightW;
+            const tW = Math.min(sumT % 4.2, tStopW);
+            mainVecRig.update(new THREE.Vector3(vW * tW, Math.max(0, vW * tW - 0.5 * EARTH_G * tW * tW), 0.14), vW, vW - EARTH_G * tW, EARTH_G, {
+              vScale: mVScale,
+              gLen: mGLen,
+              headLen: mHLen,
+              headW: mHW,
+              uS: mScale,
+              minV: 0.35,
+            });
+
+            const tH = Math.min(sumT % 2.4, Math.sqrt((2 * 14) / EARTH_G));
+            const hy = Math.max(0, 14 - 0.5 * EARTH_G * tH * tH);
+            auxVecRig.update(new THREE.Vector3(18 * tH, hy, 0.14), 18, -EARTH_G * tH, EARTH_G, {
+              vScale: mVScale,
+              gLen: mGLen,
+              headLen: mHLen,
+              headW: mHW,
+              uS: mScale,
+              minV: 0.35,
+            });
+
+            if (state.dropSphere && !midInFar) {
+              dropVecRig.update(new THREE.Vector3(0, hy, -0.1), 0, -EARTH_G * tH, EARTH_G, {
+                vScale: 0.24,
+                gLen: 3.4,
+                headLen: 0.72,
+                headW: 0.42,
+                uS: 1.75,
+                minV: 0.35,
+              });
+            }
+          }
+
+          if (farFade > 0.15) {
+            const farG = clamp(Number(state.summaryFarG ?? MOON_G), MOON_G, EARTH_G);
+            const vM = 18 * Math.SQRT1_2;
+            const tFlightM = (2 * vM) / farG;
+            const tM = clamp(sumT, 0, tFlightM);
+            const mx = vM * tM;
+            const my = Math.max(0, vM * tM - 0.5 * farG * tM * tM);
+            const zoomF = clamp(liveDist / 135, 0.45, 1.15);
+            const gRatio = (farG - MOON_G) / (EARTH_G - MOON_G);
+            moonVecRig.update(new THREE.Vector3(mx, my, -0.25), vM, vM - farG * tM, farG, {
+              vScale: 0.44 * zoomF,
+              gLen: (3.2 + gRatio * 6.3) * zoomF,
+              headLen: 1.45 * zoomF,
+              headW: 0.82 * zoomF,
+              uS: 4.2 * zoomF,
+              minV: 0.35,
+            });
+          }
         }
       }
     }
@@ -2215,8 +2288,12 @@ export function createLabScene3D(canvasEl, { onInteract } = {}) {
       sumTrolleyX: sumTrolley ? sumTrolley.group.position.x : 0,
       axesVisible: axesGroup.visible,
       vectorsVisible: mainVecRig.group.visible,
+      auxVectorsVisible: auxVecRig.group.visible,
       moonVectorsVisible: moonVecRig.group.visible,
+      dropVectorsVisible: dropVecRig.group.visible,
+      mainVecZ: mainVecRig.lastOriginZ,
       vecLabels: mainVecRig.getLabels(),
+      auxVecLabels: auxVecRig.getLabels(),
       moonVecG: moonVecRig.group.visible ? moonVecRig.lblG.lastTxt : '',
     };
   }
