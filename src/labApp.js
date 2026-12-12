@@ -42,6 +42,7 @@ const state = {
   summaryFocus: 'auto',
   summaryPhase: 0,
   summaryFarG: 1.62,
+  summaryCollapsed: false,
   moonCamTarget: 'earth',
   t: 1.4,
   playing: true,
@@ -189,7 +190,9 @@ function buildStaticControls() {
   const btnHideMath = document.getElementById('btn-hide-maths');
   btnTogVec.textContent = txt.hudCtrl.toggleVec;
   btnMobVec.textContent = txt.hudCtrl.toggleVecShort;
-  btnSumVec.textContent = txt.hudCtrl.toggleVec;
+  btnSumVec.textContent = txt.hudCtrl.toggleVecShort;
+  btnSumVec.title = txt.hudCtrl.toggleVec;
+  btnSumVec.setAttribute('aria-label', txt.hudCtrl.toggleVec);
   btnTogPhy.textContent = txt.hudCtrl.togglePhy;
   btnTogMath.textContent = txt.hudCtrl.toggleMath;
   btnResetPos.textContent = txt.hudCtrl.resetPos;
@@ -216,7 +219,20 @@ function buildStaticControls() {
 
   // 3-Scale Global Summary Panel Controls & Cards
   document.getElementById('lbl-summary-title').textContent = txt.summary.title;
-  document.getElementById('lbl-summary-foot').textContent = txt.summary.formulaFoot;
+  const footEl = document.getElementById('lbl-summary-foot');
+  footEl.textContent = '';
+  const footTag = document.createElement('span');
+  footTag.className = 'sum-foot-tag';
+  footTag.textContent = txt.summary.footTag;
+  const footEq1 = document.createElement('span');
+  footEq1.textContent = txt.summary.footEq1;
+  const footSep = document.createElement('span');
+  footSep.className = 'sum-foot-sep';
+  footSep.setAttribute('aria-hidden', 'true');
+  footSep.textContent = '·';
+  const footEq2 = document.createElement('span');
+  footEq2.textContent = txt.summary.footEq2;
+  footEl.append(footTag, footEq1, footSep, footEq2);
   ['auto', 'near', 'mid', 'far'].forEach((fk) => {
     const btn = document.getElementById(`btn-sum-${fk}`);
     btn.textContent = txt.summary[`${fk}Btn`];
@@ -226,20 +242,28 @@ function buildStaticControls() {
   const sumCardsEl = document.getElementById('summary-cards');
   sumCardsEl.innerHTML = '';
   txt.summary.cards.forEach((c) => {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
     card.className = 'sum-card';
-    const kEl = document.createElement('div');
-    kEl.className = 'sum-k';
-    kEl.textContent = c.k;
-    const tEl = document.createElement('div');
+    card.dataset.focus = c.focus;
+    card.dataset.accent = c.accent;
+    const topEl = document.createElement('div');
+    topEl.className = 'sum-top';
+    const tEl = document.createElement('span');
     tEl.className = 'sum-t';
     tEl.textContent = c.t;
+    const kEl = document.createElement('span');
+    kEl.className = 'sum-k';
+    kEl.textContent = c.k;
+    topEl.append(tEl, kEl);
     const dEl = document.createElement('div');
     dEl.className = 'sum-d';
     dEl.textContent = c.d;
-    card.append(kEl, tEl, dEl);
+    card.append(topEl, dEl);
+    card.onclick = () => document.getElementById(`btn-sum-${c.focus}`)?.click();
     sumCardsEl.appendChild(card);
   });
+  syncSummaryCollapseDOM();
 
   const setIndexedBtn = (btn, idxLbl, label) => {
     btn.textContent = '';
@@ -884,6 +908,7 @@ function updateHUD(m, sceneDebug) {
 
   const isMathsOnly = state.lens === 'maths' && !m.summaryMode;
   sumPanel.classList.toggle('show', Boolean(m.summaryMode));
+  document.getElementById('hud-right-col').style.display = m.summaryMode ? 'none' : '';
   hudToggles.style.display = m.summaryMode ? 'none' : '';
   cardPhy.style.display = m.summaryMode || isMathsOnly ? 'none' : '';
   cardMat.style.display = m.summaryMode ? 'none' : '';
@@ -1116,11 +1141,14 @@ function updateHUD(m, sceneDebug) {
     if (farCard) {
       const ratio = EARTH_G / Math.max(1.62, m.summaryFarG);
       const isZh = state.lang === 'zh';
-      farCard.querySelector('.sum-k').textContent = isZh ? `🌍 遠看 ${fmtSig(m.summaryFarRange)} m` : `🌍 Far ${fmtSig(m.summaryFarRange)} m`;
+      farCard.querySelector('.sum-k').textContent = `${fmtSig(m.summaryFarRange)} m`;
       farCard.querySelector('.sum-d').textContent = isZh
-        ? `g = ${m.summaryFarG.toFixed(2)} m s⁻² · 射程與時間比例 ${fmtSig(ratio)}×`
-        : `g = ${m.summaryFarG.toFixed(2)} m s⁻² · R & T scale ${fmtSig(ratio)}×`;
+        ? `g=${m.summaryFarG.toFixed(2)} · ${fmtSig(ratio)}× 射程`
+        : `g=${m.summaryFarG.toFixed(2)} · ${fmtSig(ratio)}× range`;
     }
+    document.querySelectorAll('#summary-cards .sum-card').forEach((card) => {
+      card.classList.toggle('is-active', card.dataset.focus === tier);
+    });
   }
 }
 
@@ -1424,6 +1452,22 @@ document.getElementById('btn-reset-hud-pos').onclick = () => {
   applyHudCardPosition('physics');
   markDirty();
   stepFrame(false);
+};
+
+function syncSummaryCollapseDOM() {
+  const txt = I18N[state.lang];
+  const sumPanel = document.getElementById('summary-panel');
+  const colBtn = document.getElementById('btn-sum-collapse');
+  sumPanel.classList.toggle('is-collapsed', Boolean(state.summaryCollapsed));
+  colBtn.textContent = state.summaryCollapsed ? '▾' : '▴';
+  colBtn.setAttribute('aria-expanded', String(!state.summaryCollapsed));
+  colBtn.title = state.summaryCollapsed ? txt.summary.expandTip : txt.summary.collapseTip;
+  colBtn.setAttribute('aria-label', colBtn.title);
+}
+
+document.getElementById('btn-sum-collapse').onclick = () => {
+  state.summaryCollapsed = !state.summaryCollapsed;
+  syncSummaryCollapseDOM();
 };
 
 ['auto', 'near', 'mid', 'far'].forEach((fk) => {
