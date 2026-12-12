@@ -288,6 +288,12 @@ function buildStaticControls() {
     pStrip.appendChild(b);
   });
 
+  const makeStripSep = () => {
+    const s = document.createElement('span');
+    s.className = 'strip-sep';
+    s.setAttribute('aria-hidden', 'true');
+    return s;
+  };
   const cStrip = document.getElementById('cam-strip');
   cStrip.innerHTML = '';
   const camLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -375,8 +381,10 @@ function buildStaticControls() {
     };
     cStrip.appendChild(b);
     if (vk === '3d') {
+      cStrip.appendChild(makeStripSep());
       appendVectorsBtn();
       appendPinsBtn();
+      cStrip.appendChild(makeStripSep());
     }
   });
 
@@ -405,7 +413,7 @@ function buildStaticControls() {
       buildStaticControls();
       stepFrame(true);
     };
-    cStrip.append(fg, ft);
+    cStrip.append(makeStripSep(), fg, ft);
   }
 
   const tStrip = document.getElementById('toggle-strip');
@@ -463,6 +471,7 @@ function buildStaticControls() {
       setIndexedBtn(b, romanNums[idx] || String(idx + 1), cc.label);
       b.setAttribute('aria-pressed', String(cc.active));
       b.onclick = cc.onClick;
+      if (idx === 3) tStrip.appendChild(makeStripSep());
       tStrip.appendChild(b);
     });
   } else {
