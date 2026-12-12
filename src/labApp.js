@@ -47,7 +47,7 @@ const state = {
   t: 1.4,
   playing: true,
   speedMult: 0.5,
-  showVectors: false,
+  showVectors: true,
   showPins: false,
   showPhyCard: false,
   showMathCard: false,
