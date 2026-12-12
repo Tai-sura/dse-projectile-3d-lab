@@ -514,11 +514,14 @@ function buildStaticControls() {
       tStrip.appendChild(b);
     });
     if (!state.summaryMode && !state.cartMode && state.showLine) {
+      const mTanInit = computeMetrics(state);
+      const isTanInit = !mTanInit.isVertical && mTanInit.lineStatus === 'tangent';
       const bTan = document.createElement('button');
       bTan.type = 'button';
       bTan.id = 'btn-snap-tan';
-      bTan.className = 'toggle-btn snap-tan-btn';
+      bTan.className = `toggle-btn snap-tan-btn ${isTanInit ? 'active' : ''}`;
       setIndexedBtn(bTan, romanNums[visibleToggles.length] || 'iii', txt.snapTanBtn);
+      bTan.setAttribute('aria-pressed', String(isTanInit));
       bTan.onclick = () => {
         const m = computeMetrics(state);
         if (m.tangentD !== null) {
@@ -1022,6 +1025,12 @@ function updateHUD(m, sceneDebug) {
       lineBadge.className = 'delta-badge line-badge none';
       lineBadge.textContent = `${txt.lineNoInter} (Δ_ℓ = ${fmtSig(m.deltaLine)})`;
     }
+  }
+  const btnSnapTan = document.getElementById('btn-snap-tan');
+  if (btnSnapTan) {
+    const isTan = !m.cartMode && state.showLine && !m.isVertical && m.lineStatus === 'tangent';
+    btnSnapTan.classList.toggle('active', isTan);
+    btnSnapTan.setAttribute('aria-pressed', String(isTan));
   }
 
   const h0Warn = document.getElementById('warn-h0-angles');
