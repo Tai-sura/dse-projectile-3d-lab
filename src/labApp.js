@@ -180,19 +180,11 @@ function buildStaticControls() {
   document.getElementById('lbl-assumptions').textContent = txt.assumptions;
   document.getElementById('lbl-hud-maths').textContent = txt.hudMaths;
   document.getElementById('lbl-hud-physics').textContent = txt.hudPhysics;
-  const btnTogVec = document.getElementById('btn-toggle-vec');
-  const btnMobVec = document.getElementById('btn-mob-vec');
-  const btnSumVec = document.getElementById('btn-sum-vec');
   const btnTogPhy = document.getElementById('btn-toggle-phy');
   const btnTogMath = document.getElementById('btn-toggle-math');
   const btnResetPos = document.getElementById('btn-reset-hud-pos');
   const btnHidePhy = document.getElementById('btn-hide-physics');
   const btnHideMath = document.getElementById('btn-hide-maths');
-  btnTogVec.textContent = txt.hudCtrl.toggleVec;
-  btnMobVec.textContent = txt.hudCtrl.toggleVecShort;
-  btnSumVec.textContent = txt.hudCtrl.toggleVecShort;
-  btnSumVec.title = txt.hudCtrl.toggleVec;
-  btnSumVec.setAttribute('aria-label', txt.hudCtrl.toggleVec);
   btnTogPhy.textContent = txt.hudCtrl.togglePhy;
   btnTogMath.textContent = txt.hudCtrl.toggleMath;
   btnResetPos.textContent = txt.hudCtrl.resetPos;
@@ -298,8 +290,26 @@ function buildStaticControls() {
 
   const cStrip = document.getElementById('cam-strip');
   cStrip.innerHTML = '';
-  const camLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  const camLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   let camSeq = 0;
+  const appendVectorsBtn = () => {
+    const bv = document.createElement('button');
+    bv.type = 'button';
+    bv.id = 'btn-vectors';
+    bv.className = `cam-btn vec-btn ${state.showVectors ? 'active' : ''}`;
+    setIndexedBtn(bv, camLetters[camSeq++] || '', txt.vecToggle);
+    bv.title = txt.hudCtrl.toggleVec;
+    bv.setAttribute('aria-label', txt.hudCtrl.toggleVec);
+    bv.setAttribute('aria-pressed', String(Boolean(state.showVectors)));
+    bv.onclick = () => {
+      state.showVectors = !state.showVectors;
+      bv.classList.toggle('active', Boolean(state.showVectors));
+      bv.setAttribute('aria-pressed', String(Boolean(state.showVectors)));
+      markDirty();
+      stepFrame(false);
+    };
+    cStrip.appendChild(bv);
+  };
   const appendPinsBtn = () => {
     const bp = document.createElement('button');
     bp.type = 'button';
@@ -364,7 +374,10 @@ function buildStaticControls() {
       stepFrame(true);
     };
     cStrip.appendChild(b);
-    if (vk === '3d') appendPinsBtn();
+    if (vk === '3d') {
+      appendVectorsBtn();
+      appendPinsBtn();
+    }
   });
 
   if (state.cartMode) {
@@ -920,13 +933,11 @@ function updateHUD(m, sceneDebug) {
   btnTogPhy.setAttribute('aria-pressed', String(Boolean(state.showPhyCard)));
   btnTogMath.classList.toggle('active', Boolean(state.showMathCard));
   btnTogMath.setAttribute('aria-pressed', String(Boolean(state.showMathCard)));
-  ['btn-toggle-vec', 'btn-mob-vec', 'btn-sum-vec'].forEach((id) => {
-    const vb = document.getElementById(id);
-    if (vb) {
-      vb.classList.toggle('active', Boolean(state.showVectors));
-      vb.setAttribute('aria-pressed', String(Boolean(state.showVectors)));
-    }
-  });
+  const vecBtn = document.getElementById('btn-vectors');
+  if (vecBtn) {
+    vecBtn.classList.toggle('active', Boolean(state.showVectors));
+    vecBtn.setAttribute('aria-pressed', String(Boolean(state.showVectors)));
+  }
   const hasDraggedVisible = isMathsOnly ? Boolean(state.hudPos.maths) : Boolean(state.hudPos.physics || state.hudPos.maths);
   btnResetPos.style.display = !m.summaryMode && hasDraggedVisible ? '' : 'none';
 
@@ -1295,14 +1306,6 @@ function stepFrame(instantCam = false) {
 document.querySelectorAll('.mob-tab[data-mtab]').forEach((b) => {
   b.onclick = () => {
     state.mobHudTab = b.dataset.mtab;
-    markDirty();
-    stepFrame(false);
-  };
-});
-
-['btn-toggle-vec', 'btn-mob-vec', 'btn-sum-vec'].forEach((id) => {
-  document.getElementById(id).onclick = () => {
-    state.showVectors = !state.showVectors;
     markDirty();
     stepFrame(false);
   };

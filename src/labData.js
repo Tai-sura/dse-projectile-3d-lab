@@ -34,6 +34,7 @@ export const I18N = {
     langBtn: 'English',
     quizBtn: '🎯 DSE 小測',
     pinsToggle: '3D 考點標籤',
+    vecToggle: '↗ 向量標註',
     assumptions: '物理模型假設：忽略空氣阻力 · 地球重力加速度固定 g = 9.81 m s⁻²（月球比較為 1.62 m s⁻²）· 數值取 3 位有效數字',
     presets: {
       horiz: '🏔️ 高台平拋',
@@ -169,6 +170,7 @@ export const I18N = {
     langBtn: '中文',
     quizBtn: '🎯 DSE Quiz',
     pinsToggle: '3D Exam Pins',
+    vecToggle: '↗ Vectors',
     assumptions: 'Assumptions: Negligible air resistance · Earth g = 9.81 m s⁻² (Moon ref = 1.62 m s⁻²) · Values to 3 sig. fig.',
     presets: {
       horiz: '🏔️ Cliff Horizontal',
